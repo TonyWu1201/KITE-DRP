@@ -21,6 +21,7 @@
 | 数据管线（下载/预处理/split/fit-stats/自包含 processed） | ✅ G0 完成 |
 | 教师 B0 / T0（训练、指标、H3CDR 式相似性、预检） | ✅ v0.1（LCO 5 折，单 seed；模型卡见 `docs/model_cards/`） |
 | 教师 T1 / 学生 / 蒸馏 / 端侧导出 | 🚧 T1 v0.1 已实现（图构建/模型/快速筛选）；学生/蒸馏待实现 |
+| 教师 T3-DG（动态图，无第二塔） | 🚧 已实现并跑通 LDO fold0：P1 冻结 + 动态图 support 传播 + gated latent correction（~62k 可训练）；`dg_static ≈ dg_dynamic ≈ P1`，按预注册止损未进入 3×2；见 `configs/teacher/t3_dgraph.yaml` |
 
 本轮结构与工程配置的实施记录见
 [`plans&notes/2026-11-15_仓库结构与工程配置说明.md`](<plans&notes/2026-11-15_仓库结构与工程配置说明.md>)；
@@ -219,6 +220,12 @@ uv run uvicorn app.main:app --host 127.0.0.1 --port 8000
   uv run python scripts/run_t1_quick.py --variants p1,t1,t1_random_ppi,t1_random_dti \
     --split ldo --folds 0,1,2 --seeds 0,1 --epochs 20 \
     --init-from experiments/p1_ldo_quick --out experiments/p1_ldo_quick
+  # T3-DG 快速筛选（动态图 vs 静态图 vs 随机图/随机 DTI）
+  uv run python scripts/run_dgraph_quick.py \
+    --variants p1,dg_static,dg_dynamic,dg_random_graph,dg_random_dti \
+    --split ldo --folds 0,1 --seeds 0 --epochs 12 \
+    --init-from experiments/p1_ldo_quick/runs/p1_s0 \
+    --out experiments/dgraph_quick
   # 学生 A 档 + 输出软标签蒸馏（待实现）
   uv run python -m kite_drp.train.student_train --config-name config student=a kd=default
   ```

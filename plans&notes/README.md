@@ -30,6 +30,7 @@
 | [`2026-11-20_T1局部图实施.md`](2026-11-20_T1局部图实施.md) | 2026-11-20 | **T1-local 实施记录**：DTI 26.09 覆盖、每药一跳局部图、两轮快速筛选（含 graph-only 深监督/边权/基因表）、阶段 1 负结果、T1 legacy 第二塔归因对照 |
 | [`2026-11-21_DTI-PPI与通路token文献调研.md`](2026-11-21_DTI-PPI与通路token文献调研.md) | 2026-11-21 | **DTI/PPI 与通路 token 文献调研**：LPO/LCO/LDO 下 PPI/DTI 阳性与阴性证据、T1/T2 负结果对照、通路 token 的依据与信息损失风险、下一步最小实验矩阵 |
 | [`2026-11-23_PPI-DTI先验学习与T2改进调研.md`](2026-11-23_PPI-DTI先验学习与T2改进调研.md) | 2026-11-23 | **PPI/DTI 先验学习与 T2 改进调研**：NetGP/DGDRP 传播、CSG²A PPI-attention、KGDRP 辅助任务、DTLCDR DTI 补全、XPert/Pillbox 负结果；T2 的 RWR 冗余实测；M1–M8 改进路线与最小实验矩阵 |
+| [`2026-12-13_T3-DG动态图实施.md`](2026-12-13_T3-DG动态图实施.md) | 2026-12-13 | **T3-DG 动态图教师实施**：删除 T2 第二塔；每药多跳图 + NetGP 节点权重；DGP-LA 式 support 传播 + gated latent correction；随机图/随机 DTI/随机基因对照；冒烟参数与接口 |
 | [`data_audit/`](data_audit/)（4 份） | 2026-11-17 | 数据实测审计笔记（只读实测 + 复现命令）：GDSC2 标签/药物、DepMap 组学与 509 主池、STRING/HGNC/DGIdb 与 CCLE 甲基化平台真相、TCGA-CESC 可得性 |
 
 ## 相关

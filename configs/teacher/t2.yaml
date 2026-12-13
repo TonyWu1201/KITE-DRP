@@ -1,5 +1,7 @@
 # @package teacher
-# T2：冻结 P1 + 独立第二塔 + 无图 DTI/PPI 上下文。
+# [LEGACY] T2：冻结 P1 + 独立第二塔 + 无图 DTI/PPI 上下文。
+# 主线已切换到 t3_dgraph（无第二塔、动态图 latent correction）；
+# 保留此配置仅用于复现 2026-11 的负结果/对照，不再扩展。
 #
 # 设计依据：旧 T1 的随机 PPI/DTI、去 cell-gene 边、1.5M MLP 头都不能解释
 # 增益；剩余成分是“第二套独立编码 + 预测级融合”。T2 因此不建图，

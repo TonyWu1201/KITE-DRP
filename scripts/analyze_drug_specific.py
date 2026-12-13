@@ -210,6 +210,10 @@ def main() -> None:
                 columns["tower"] = frame["y_t2_pred"].to_numpy()
             if "y_ctx_pred" in frame.columns:
                 columns["prior"] = frame["y_ctx_pred"].to_numpy()
+            if "y_dg_aux_pred" in frame.columns:
+                columns["dg_aux"] = frame["y_dg_aux_pred"].to_numpy()
+            if "y_pred" in frame.columns:
+                columns["final"] = frame["y_pred"].to_numpy()
             if calibration is not None:
                 selected = (
                     calibration.get("runs", {})

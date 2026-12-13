@@ -25,7 +25,9 @@ from kite_drp.models.teacher.t0 import T0Teacher
 from kite_drp.models.teacher.t1 import T1Teacher
 from kite_drp.models.teacher.t1_local import T1LocalTeacher, T1MlpHeadTeacher
 from kite_drp.models.teacher.t2 import T2DualTeacher
+from kite_drp.models.teacher.t3_dgraph import T3DynamicTeacher
 from kite_drp.train.data import build_pair_tensors, make_loader
+from kite_drp.train.dynamic_graph import build_dynamic_graphs
 from kite_drp.train.engine import evaluate, fit_teacher, resolve_device, set_seed
 from kite_drp.train.features import (
     build_cell_features,
@@ -54,6 +56,8 @@ def _build_model(
     netgp_top_k: int = 0,
     netgp_pathway_dim: int = 0,
     netgp_reliability_dim: int = 0,
+    dynamic_prior_dim: int = 0,
+    dynamic_max_hop: int = 2,
 ) -> torch.nn.Module:
     teacher = config["teacher"]
     name = str(teacher.get("name", "t0"))
@@ -81,6 +85,7 @@ def _build_model(
         "t1_local",
         "t1_mlp",
         "t2",
+        "t3_dg",
     }:
         graph_model = name in {"t1", "t1_graph_only"}
         backbone = T0Teacher(
@@ -180,6 +185,25 @@ def _build_model(
                     netgp_gate_init=float(t2_cfg.get("netgp_gate_init", 0.0)),
                     zero_uncovered=bool(t2_cfg.get("zero_uncovered", True)),
                 )
+            if name == "t3_dg":
+                t3_cfg = teacher.get("t3", {}) or {}
+                return T3DynamicTeacher(
+                    backbone,
+                    node_value_dim=6,
+                    prior_dim=max(int(dynamic_prior_dim), 2),
+                    graph_hidden=int(t3_cfg.get("graph_hidden", 32)),
+                    graph_layers=int(t3_cfg.get("graph_layers", 2)),
+                    edge_hidden=int(t3_cfg.get("edge_hidden", 32)),
+                    context_dim=int(t3_cfg.get("context_dim", 16)),
+                    gate_hidden=int(t3_cfg.get("gate_hidden", 32)),
+                    prior_hidden=int(t3_cfg.get("prior_hidden", 128)),
+                    dropout=float(t3_cfg.get("dropout", teacher.get("dropout", 0.1))),
+                    freeze_backbone=bool(t3_cfg.get("freeze_backbone", True)),
+                    use_dynamic_edges=bool(t3_cfg.get("use_dynamic_edges", True)),
+                    use_cell_edges=bool(t3_cfg.get("use_cell_edges", True)),
+                    edge_scale=float(t3_cfg.get("edge_scale", 1.0)),
+                    max_hop=int(t3_cfg.get("max_hop", dynamic_max_hop)),
+                )
             if name in {"t1_local", "t1_mlp"}:
                 local_cfg = teacher.get("local_graph", {}) or {}
                 if name == "t1_mlp":
@@ -221,7 +245,8 @@ def _build_model(
             use_backbone=name != "t1_graph_only",
         )
     raise KeyError(
-        f"本轮只实现 b0/t0/t0_p0/t0_p1/t1/t1_graph_only/t1_local/t1_mlp/t2，收到 teacher={name}"
+        f"本轮只实现 b0/t0/t0_p0/t0_p1/t1/t1_graph_only/t1_local/t1_mlp/t2/t3_dg，"
+        f"收到 teacher={name}"
     )
 
 
@@ -279,7 +304,7 @@ def _run_fold(
     similarity_enabled = (
         bool(config.get("similarity", {}).get("enabled", True))
         and str(config["teacher"].get("name", "t0"))
-        in {"t0", "t0_p0", "t0_p1", "t1", "t1_graph_only", "t1_local", "t1_mlp", "t2"}
+        in {"t0", "t0_p0", "t0_p1", "t1", "t1_graph_only", "t1_local", "t1_mlp", "t2", "t3_dg"}
         and bool(config["teacher"].get("use_neighbor", True))
     )
     target_max_tokens = (
@@ -321,6 +346,8 @@ def _run_fold(
     graph_arrays: dict[str, Any] | None = None
     local_bundle: Any | None = None
     ppi_bundle: Any | None = None
+    dynamic_bundle: Any | None = None
+    dynamic_cfg: dict[str, Any] = {}
     if teacher_name in {"t1", "t1_graph_only"}:
         graph_bundle = build_t1_graph(
             processed,
@@ -348,9 +375,13 @@ def _run_fold(
             cache_dir=REPO_ROOT / paths["interim_dir"] / "teacher" / "ppi_features",
             fold_key=f"{split_id}_fold{fold}",
         )
-    netgp_cfg = ppi_cfg.get("netgp", {}) or {}
+    netgp_cfg = (
+        (config["teacher"].get("netgp", {}) or {})
+        if teacher_name == "t3_dg"
+        else (ppi_cfg.get("netgp", {}) or {})
+    )
     netgp_bundle: Any | None = None
-    if teacher_name == "t2" and bool(netgp_cfg.get("enabled", False)):
+    if teacher_name in {"t2", "t3_dg"} and bool(netgp_cfg.get("enabled", False)):
         netgp_bundle = build_netgp_features(
             processed,
             features,
@@ -358,9 +389,23 @@ def _run_fold(
             config=netgp_cfg,
             cache_dir=REPO_ROOT / paths["interim_dir"] / "teacher" / "netgp_features",
         )
+    if teacher_name == "t3_dg":
+        dynamic_cfg = config["teacher"].get("dynamic_graph", {}) or {}
+        dynamic_bundle = build_dynamic_graphs(
+            processed,
+            features,
+            drugs,
+            config=dynamic_cfg,
+            netgp_features=netgp_bundle,
+            netgp_config=netgp_cfg,
+            cache_dir=REPO_ROOT / paths["interim_dir"] / "teacher" / "dynamic_graph",
+        )
 
     train_cfg = dict(config["train"])
     train_cfg.update(config["teacher"].get("train", {}))
+    if teacher_name == "t3_dg" and str(train_cfg.get("monitor", "")) == "val_scc":
+        # T3 的主终点是动态图融合后的逐药 SCC；仍可用 CLI 显式覆盖。
+        train_cfg["monitor"] = "val_dg_per_drug_scc"
     graph_cfg = config["teacher"].get("graph", {}) or {}
     if teacher_name in {"t1", "t1_graph_only"}:
         train_cfg.setdefault("graph_weight", float(graph_cfg.get("graph_weight", 0.0)))
@@ -378,6 +423,7 @@ def _run_fold(
         shuffle=True,
         use_gin=use_gin,
         local_graphs=(local_bundle.arrays if local_bundle is not None else None),
+        dynamic_graphs=(dynamic_bundle.arrays if dynamic_bundle is not None else None),
         ppi_features=ppi_bundle,
         netgp_features=netgp_bundle,
         seed=fold_seed,
@@ -394,6 +440,7 @@ def _run_fold(
         shuffle=False,
         use_gin=use_gin,
         local_graphs=(local_bundle.arrays if local_bundle is not None else None),
+        dynamic_graphs=(dynamic_bundle.arrays if dynamic_bundle is not None else None),
         ppi_features=ppi_bundle,
         netgp_features=netgp_bundle,
     )
@@ -407,6 +454,7 @@ def _run_fold(
             shuffle=False,
             use_gin=use_gin,
             local_graphs=(local_bundle.arrays if local_bundle is not None else None),
+            dynamic_graphs=(dynamic_bundle.arrays if dynamic_bundle is not None else None),
             ppi_features=ppi_bundle,
             netgp_features=netgp_bundle,
         )
@@ -441,6 +489,10 @@ def _run_fold(
             else 0
         ),
         netgp_reliability_dim=(netgp_bundle.reliability_dim if netgp_bundle is not None else 0),
+        dynamic_prior_dim=(
+            int(dynamic_bundle.arrays["gene_prior"].shape[1]) if dynamic_bundle is not None else 0
+        ),
+        dynamic_max_hop=int(dynamic_cfg.get("max_hops", 2)) if dynamic_cfg else 2,
     )
     params = count_parameters(model)
     params_total = count_parameters(model, trainable_only=False)
@@ -473,7 +525,7 @@ def _run_fold(
         model.set_local_graph(  # type: ignore[attr-defined]
             local_graph_tensors(local_bundle, device=device)
         )
-    if teacher_name in {"t1", "t1_graph_only", "t1_local", "t1_mlp", "t2"}:
+    if teacher_name in {"t1", "t1_graph_only", "t1_local", "t1_mlp", "t2", "t3_dg"}:
         init_from = config["teacher"].get("init_from")
         if not init_from:
             raise ValueError(f"{teacher_name} 需要 teacher.init_from 指向同折 P1 checkpoint")
@@ -536,6 +588,11 @@ def _run_fold(
         "netgp": netgp_cfg if netgp_bundle is not None else None,
         "netgp_spec": netgp_bundle.spec if netgp_bundle is not None else None,
         "netgp_hash": (netgp_bundle.spec.get("hash") if netgp_bundle is not None else None),
+        "dynamic_graph": dynamic_cfg if dynamic_bundle is not None else None,
+        "dynamic_graph_spec": dynamic_bundle.spec if dynamic_bundle is not None else None,
+        "dynamic_graph_hash": (
+            dynamic_bundle.spec.get("hash") if dynamic_bundle is not None else None
+        ),
     }
     (fold_dir / "model_spec.json").write_text(
         json.dumps(model_spec, ensure_ascii=False, indent=2, default=str), encoding="utf-8"
@@ -605,7 +662,9 @@ def main(config: DictConfig) -> None:
                 ("t2_per_drug_scc", "t2_per_drug"),
                 ("t2_ctx_per_drug_scc", "t2_ctx_per_drug"),
                 ("ctx_per_drug_scc", "ctx_per_drug"),
+                ("dg_aux_per_drug_scc", "dg_aux_per_drug"),
             )
+            if any(metric in result["val"] for result in results)
         },
     }
     if all("test" in result for result in results):
@@ -634,7 +693,9 @@ def main(config: DictConfig) -> None:
                     ("t2_per_drug_scc", "t2_per_drug"),
                     ("t2_ctx_per_drug_scc", "t2_ctx_per_drug"),
                     ("ctx_per_drug_scc", "ctx_per_drug"),
+                    ("dg_aux_per_drug_scc", "dg_aux_per_drug"),
                 )
+                if any(metric in result["test"] for result in results)
             }
         )
     (output_dir / "summary.json").write_text(

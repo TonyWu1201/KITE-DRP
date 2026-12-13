@@ -107,6 +107,46 @@ def _loss(
             tower_cls_mask = tower_mask * mask.to(tower_bce.dtype)
             tower_bce = (tower_bce * tower_cls_mask).sum() / tower_cls_mask.sum().clamp_min(1.0)
             loss = loss + tower_cls_weight * tower_bce
+    dg_weight = float(config.get("dg_weight", 0.0))
+    if dg_weight > 0 and "y_dg_aux" in model_output.aux:
+        dg_reg = F.huber_loss(model_output.aux["y_dg_aux"], batch.y, delta=delta, reduction="none")
+        dg_mask = (
+            batch.label_mask.to(dg_reg.dtype)
+            if batch.label_mask is not None
+            else torch.ones_like(dg_reg)
+        )
+        dg_reg = (dg_reg * dg_mask).sum() / dg_mask.sum().clamp_min(1.0)
+        loss = loss + dg_weight * dg_reg
+        dg_cls_weight = float(config.get("dg_cls_weight", 0.0))
+        if dg_cls_weight > 0 and "logits_dg_aux" in model_output.aux:
+            dg_bce = F.binary_cross_entropy_with_logits(
+                model_output.aux["logits_dg_aux"], batch.y_cls, reduction="none"
+            )
+            dg_cls_mask = dg_mask * mask.to(dg_bce.dtype)
+            dg_bce = (dg_bce * dg_cls_mask).sum() / dg_cls_mask.sum().clamp_min(1.0)
+            loss = loss + dg_cls_weight * dg_bce
+    dg_sparsity_weight = float(config.get("dg_sparsity_weight", 0.0))
+    if dg_sparsity_weight > 0 and "dg_edge_residual" in model_output.aux:
+        loss = loss + dg_sparsity_weight * model_output.aux["dg_edge_residual"].float()
+    dg_center_weight = float(config.get("dg_center_weight", 0.0))
+    if dg_center_weight > 0 and batch.drug_idx is not None and "dg_correction" in model_output.aux:
+        correction = model_output.aux["dg_correction"].float()
+        center_mask = (
+            batch.label_mask.to(correction.dtype)
+            if batch.label_mask is not None
+            else torch.ones(correction.size(0), dtype=correction.dtype, device=correction.device)
+        )
+        n_drugs = int(batch.drug_idx.max().item()) + 1
+        sums = torch.zeros(
+            (n_drugs, correction.size(1)), dtype=correction.dtype, device=correction.device
+        )
+        sums = sums.index_add(0, batch.drug_idx, correction * center_mask.unsqueeze(-1))
+        counts = torch.zeros(n_drugs, dtype=correction.dtype, device=correction.device)
+        counts = counts.index_add(0, batch.drug_idx, center_mask)
+        means = sums / counts.clamp_min(1.0).unsqueeze(-1)
+        valid = counts > 0
+        if bool(valid.any()):
+            loss = loss + dg_center_weight * (means[valid] ** 2).mean()
     ctx_weight = float(config.get("ctx_weight", 0.0))
     if ctx_weight > 0 and "y_ctx" in model_output.aux:
         ctx_reg = F.huber_loss(model_output.aux["y_ctx"], batch.y, delta=delta, reduction="none")
@@ -185,6 +225,9 @@ def evaluate(
     t2_predictions: list[np.ndarray] = []
     t2_ctx_predictions: list[np.ndarray] = []
     ctx_predictions: list[np.ndarray] = []
+    dg_aux_predictions: list[np.ndarray] = []
+    dg_gate_values: list[np.ndarray] = []
+    dg_edge_values: list[np.ndarray] = []
     context_gate_values: list[np.ndarray] = []
     alpha_values: list[np.ndarray] = []
     coverage_values: list[np.ndarray] = []
@@ -202,6 +245,16 @@ def evaluate(
             t2_ctx_predictions.append(output.aux["y_t2_ctx"].float().cpu().numpy())
         if "y_ctx" in output.aux:
             ctx_predictions.append(output.aux["y_ctx"].float().cpu().numpy())
+        if "y_dg_aux" in output.aux:
+            dg_aux_predictions.append(output.aux["y_dg_aux"].float().cpu().numpy())
+        dg_gate = output.aux.get("dg_gate")
+        if isinstance(dg_gate, torch.Tensor):
+            dg_gate_values.append(dg_gate.detach().float().cpu().numpy().reshape(-1))
+        dg_edge = output.aux.get("dg_edge_residual")
+        if isinstance(dg_edge, torch.Tensor):
+            dg_edge_values.append(
+                np.full(len(batch.y), float(dg_edge.detach().cpu()), dtype=np.float32)
+            )
         gate = output.aux.get("context_gate")
         if isinstance(gate, torch.Tensor):
             context_gate_values.append(gate.detach().float().cpu().numpy().reshape(-1))
@@ -240,6 +293,12 @@ def evaluate(
         frame["y_t2_ctx_pred"] = np.concatenate(t2_ctx_predictions)
     if ctx_predictions:
         frame["y_ctx_pred"] = np.concatenate(ctx_predictions)
+    if dg_aux_predictions:
+        frame["y_dg_aux_pred"] = np.concatenate(dg_aux_predictions)
+    if dg_gate_values:
+        frame["dg_gate"] = np.concatenate(dg_gate_values)
+    if dg_edge_values:
+        frame["dg_edge_residual"] = np.concatenate(dg_edge_values)
     if context_gate_values:
         frame["context_gate"] = np.concatenate(context_gate_values)
     if alpha_values:
@@ -264,6 +323,7 @@ def evaluate(
         ("y_t2_pred", "t2"),
         ("y_t2_ctx_pred", "t2_ctx"),
         ("y_ctx_pred", "ctx"),
+        ("y_dg_aux_pred", "dg_aux"),
     ):
         if column not in frame.columns:
             continue
@@ -447,6 +507,14 @@ def fit_teacher(
                         val_metrics.get("ctx_per_drug", {}).get("scc_mean", float("nan")),
                         4,
                     ),
+                    "val_dg_per_drug_scc": round(
+                        val_metrics.get("per_drug", {}).get("scc_mean", float("nan")),
+                        4,
+                    ),
+                    "val_dg_aux_scc": round(
+                        val_metrics.get("dg_aux_per_drug", {}).get("scc_mean", float("nan")),
+                        4,
+                    ),
                     "val_graph_scc": round(
                         val_metrics.get("graph_regression", {}).get("scc", float("nan")),
                         4,
@@ -523,6 +591,10 @@ def _monitor_value(metrics: dict[str, Any], monitor: str) -> float:
         return float(metrics.get("t2_ctx_per_drug", {}).get("scc_mean", float("nan")))
     if monitor == "val_ctx_per_drug_scc":
         return float(metrics.get("ctx_per_drug", {}).get("scc_mean", float("nan")))
+    if monitor == "val_dg_per_drug_scc":
+        return float(metrics.get("per_drug", {}).get("scc_mean", float("nan")))
+    if monitor == "val_dg_aux_per_drug_scc":
+        return float(metrics.get("dg_aux_per_drug", {}).get("scc_mean", float("nan")))
     raise KeyError(f"未知 monitor：{monitor}")
 
 

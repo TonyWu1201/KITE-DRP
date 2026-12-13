@@ -256,11 +256,16 @@ def _local_graph_batch(
     tensors: PairTensors,
     cell_idx: np.ndarray,
     drug_idx: np.ndarray,
+    gene_prior: np.ndarray | None = None,
 ) -> dict[str, torch.Tensor]:
     """把每药局部图展开成 batch 内的扁平节点/边表示。
 
     同一药物在 batch 中出现多次时，节点特征分别读取各自的细胞组学；
     拓扑只读一次。这样同一邻接、不同细胞会产生不同消息。
+
+    T3-DG 额外读取 ``node_weight`` / ``node_hop`` / ``gene_prior``，用于
+    动态边权与 target support 传播；T1-local 的旧 bundle 没有这些键时
+    自动退化为权重 1、跳数 0、先验全 0。
     """
 
     node_ptr = np.asarray(local_arrays["node_ptr"], dtype=np.int64)
@@ -270,6 +275,14 @@ def _local_graph_batch(
     edge_index_all = np.asarray(local_arrays["edge_index"], dtype=np.int64)
     edge_weight_all = np.asarray(local_arrays["edge_weight"], dtype=np.float32)
     gene_is_target = np.asarray(local_arrays["gene_is_target"], dtype=bool)
+    node_weight_all = np.asarray(
+        local_arrays.get("node_weight", np.ones(node_gene_all.shape[0], dtype=np.float32)),
+        dtype=np.float32,
+    )
+    node_hop_all = np.asarray(
+        local_arrays.get("node_hop", np.zeros(node_gene_all.shape[0], dtype=np.int64)),
+        dtype=np.int64,
+    )
     n_pairs = int(len(drug_idx))
 
     n_nodes = node_ptr[drug_idx + 1] - node_ptr[drug_idx]
@@ -296,12 +309,22 @@ def _local_graph_batch(
         values[:, 5] = (
             tensors.cell_cnv_mask[node_cell] & tensors.gene_cnv_valid[node_gene]  # type: ignore[index]
         ).astype(np.float32)
+        node_weight = node_weight_all[drug_node_start + node_local]
+        node_hop = node_hop_all[drug_node_start + node_local]
+        node_prior = (
+            np.asarray(gene_prior, dtype=np.float32)[node_gene]
+            if gene_prior is not None
+            else np.zeros((total_nodes, 0), dtype=np.float32)
+        )
         observed = values[:, [1, 3, 5]].max(axis=1) > 0
         observed_root = np.zeros(n_pairs, dtype=bool)
         np.logical_or.at(observed_root, node_pair, node_root & observed)
     else:
         node_gene = np.zeros(0, dtype=np.int64)
         node_root = np.zeros(0, dtype=bool)
+        node_weight = np.zeros(0, dtype=np.float32)
+        node_hop = np.zeros(0, dtype=np.int64)
+        node_prior = np.zeros((0, 0), dtype=np.float32)
         values = np.zeros((0, 6), dtype=np.float32)
         observed_root = np.zeros(n_pairs, dtype=bool)
 
@@ -322,18 +345,32 @@ def _local_graph_batch(
 
     coverage = np.asarray(local_arrays["coverage"], dtype=bool)[drug_idx]
     has_neighbor = np.asarray(local_arrays["n_neighbors"], dtype=np.int64)[drug_idx] > 0
+    tier_raw = (
+        np.asarray(local_arrays["tier"])[drug_idx]
+        if "tier" in local_arrays
+        else np.full(len(drug_idx), "none")
+    )
+    tier_codes = {"none": 0, "gdsc_only": 1, "ot": 2}
+    tier = np.asarray([tier_codes.get(str(value), 0) for value in tier_raw], dtype=np.int64)
     return {
         "local_node_values": torch.from_numpy(values),
         "local_node_root": torch.from_numpy(node_root),
         "local_node_pair": torch.from_numpy(node_pair),
         "local_node_gene": torch.from_numpy(node_gene),
         "local_node_gene_target": torch.from_numpy(gene_is_target[node_gene]),
+        "local_node_weight": torch.from_numpy(node_weight.astype(np.float32, copy=False)),
+        "local_node_hop": torch.from_numpy(node_hop.astype(np.int64, copy=False)),
+        "local_node_prior": torch.from_numpy(node_prior.astype(np.float32, copy=False)),
         "local_edge_index": torch.from_numpy(edge_index.astype(np.int64, copy=False)),
         "local_edge_weight": torch.from_numpy(edge_weight.astype(np.float32, copy=False)),
+        "local_edge_pair": torch.from_numpy(edge_pair.astype(np.int64, copy=False))
+        if total_edges
+        else torch.zeros(0, dtype=torch.long),
         "local_graph_ptr": torch.from_numpy(pair_node_ptr),
         "local_graph_coverage": torch.from_numpy(coverage),
         "local_graph_observed": torch.from_numpy(observed_root),
         "local_graph_has_neighbor": torch.from_numpy(has_neighbor),
+        "local_graph_tier": torch.from_numpy(tier),
     }
 
 
@@ -386,6 +423,7 @@ def collate_pairs(
     drugs: DrugFeatureSet,
     use_gin: bool = False,
     local_graphs: Any | None = None,
+    dynamic_graphs: Any | None = None,
     ppi_features: Any | None = None,
     netgp_features: Any | None = None,
 ) -> TeacherBatch:
@@ -476,6 +514,16 @@ def collate_pairs(
             drug_idx=drug_idx,
         ).items():
             setattr(batch, key, value)
+    if dynamic_graphs is not None:
+        arrays = dynamic_graphs.arrays if hasattr(dynamic_graphs, "arrays") else dynamic_graphs
+        for key, value in _local_graph_batch(
+            arrays,
+            tensors=tensors,
+            cell_idx=cell_idx,
+            drug_idx=drug_idx,
+            gene_prior=np.asarray(arrays.get("gene_prior")) if "gene_prior" in arrays else None,
+        ).items():
+            setattr(batch, key, value)
     if ppi_features is not None:
         batch.ppi_summary = torch.from_numpy(
             np.asarray(ppi_features.summary)[drug_idx, cell_idx].astype(np.float32, copy=False)
@@ -540,6 +588,7 @@ def make_loader(
     num_workers: int = 0,
     use_gin: bool = False,
     local_graphs: Any | None = None,
+    dynamic_graphs: Any | None = None,
     ppi_features: Any | None = None,
     netgp_features: Any | None = None,
     seed: int = 0,
@@ -557,6 +606,7 @@ def make_loader(
             drugs=drugs,
             use_gin=use_gin,
             local_graphs=local_graphs,
+            dynamic_graphs=dynamic_graphs,
             ppi_features=ppi_features,
             netgp_features=netgp_features,
         )

@@ -51,6 +51,12 @@ class TeacherBatch:
     local_graph_coverage: Tensor | None = None  # (B,) 药是否有合规 DTI
     local_graph_observed: Tensor | None = None  # (B,) 该细胞至少观测到一个根
     local_graph_has_neighbor: Tensor | None = None  # (B,) 该药局部图是否有边
+    # T3-DG：多跳动态图候选子图（节点权重/跳数/固定基因先验）。
+    local_node_weight: Tensor | None = None  # (N,) 根=1，非根=NetGP 权重
+    local_node_hop: Tensor | None = None  # (N,) 0=根，1/2=跳数
+    local_node_prior: Tensor | None = None  # (N, P) 固定基因先验
+    local_edge_pair: Tensor | None = None  # (E,) 每条边所属 pair
+    local_graph_tier: Tensor | None = None  # (B,) 0=none, 1=gdsc_only, 2=ot
     # T2：无图 DTI/PPI 固定特征（不建图、不做消息传递）。
     ppi_summary: Tensor | None = None  # (B, F_summary)：根/邻居集合统计
     ppi_rwr: Tensor | None = None  # (B, F_rwr)：RWR 加权组学
