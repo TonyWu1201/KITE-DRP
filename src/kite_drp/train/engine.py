@@ -360,6 +360,8 @@ def fit_teacher(
     run_dir: str | Path,
     base: Any = None,
     fold: int = 0,
+    es_loader: DataLoader | None = None,
+    es_base: Any = None,
 ) -> dict[str, Any]:
     """训练一个 fold，返回 history 与 best 指标。"""
     run_dir = Path(run_dir)
@@ -458,6 +460,11 @@ def fit_teacher(
 
         eval_model = ema_model if ema_model is not None else model
         val_metrics, _ = evaluate(eval_model, val_loader, device=device, base=base)
+        es_metrics: dict[str, Any] | None = None
+        if es_loader is not None:
+            es_metrics, _ = evaluate(
+                eval_model, es_loader, device=device, base=es_base if es_base is not None else base
+            )
         gates = {
             name: float(torch.tanh(getattr(eval_model, name)).detach())
             for name in (
@@ -483,8 +490,11 @@ def fit_teacher(
             "gates": gates,
             "val": val_metrics,
         }
+        if es_metrics is not None:
+            record["es"] = es_metrics
         history.append(record)
-        value = _monitor_value(val_metrics, monitor)
+        select_metrics = es_metrics if es_metrics is not None else val_metrics
+        value = _monitor_value(select_metrics, monitor)
         if not math.isfinite(value):
             value = -math.inf if monitor_mode == "max" else math.inf
         print(
@@ -509,6 +519,10 @@ def fit_teacher(
                     ),
                     "val_dg_per_drug_scc": round(
                         val_metrics.get("per_drug", {}).get("scc_mean", float("nan")),
+                        4,
+                    ),
+                    "es_per_drug_scc": round(
+                        (es_metrics or {}).get("per_drug", {}).get("scc_mean", float("nan")),
                         4,
                     ),
                     "val_dg_aux_scc": round(
