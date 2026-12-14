@@ -24,6 +24,7 @@ from __future__ import annotations
 import json
 import math
 import time
+import warnings
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
@@ -203,8 +204,10 @@ def fit_predict_per_drug_gbdt(
                 n_jobs=-1,
                 verbose=-1,
             )
-            model.fit(x_sub, y_sub)
-            preds[:, d] = model.predict(x_ev).astype(np.float32)
+            with warnings.catch_warnings():
+                warnings.filterwarnings("ignore", message="X does not have valid feature names")
+                model.fit(x_sub, y_sub)
+                preds[:, d] = model.predict(x_ev).astype(np.float32)
         else:
             model = xgb.XGBRegressor(
                 n_estimators=120,
