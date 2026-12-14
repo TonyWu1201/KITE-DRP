@@ -14,10 +14,18 @@ import pandas as pd
 from kite_drp.v2.contracts import sha256_file
 from kite_drp.v2.data.crispr import download_file_stream
 
-ISPY2_URLS = {
-    "series_matrix": "https://ftp.ncbi.nlm.nih.gov/geo/series/GSE194nnn/GSE194040/matrix/GSE194040_series_matrix.txt.gz",
-    "gene_expr": "https://ftp.ncbi.nlm.nih.gov/geo/series/GSE194nnn/GSE194040/suppl/GSE194040_ISPY2ResID_AgilentGeneExp_990_FrshFrzn_meanCol_geneLevel_n988.txt.gz",
-}
+ISPY2_MATRIX_DIR_URL = "https://ftp.ncbi.nlm.nih.gov/geo/series/GSE194nnn/GSE194040/matrix/"
+ISPY2_SUPPL_DIR_URL = "https://ftp.ncbi.nlm.nih.gov/geo/series/GSE194nnn/GSE194040/suppl/"
+
+
+def _list_ncbi_dir(dir_url: str) -> list[str]:
+    import urllib.request
+
+    req = urllib.request.Request(dir_url, headers={"User-Agent": "KITE-DRP-v2/1.0"})
+    with urllib.request.urlopen(req, timeout=60) as resp:
+        html = resp.read().decode("utf-8", errors="ignore")
+    hrefs = re.findall(r'href="([^"]+)"', html)
+    return [h for h in hrefs if not h.startswith(("?", "/", "http")) and h != "../"]
 
 
 def _parse_geo_series_matrix_metadata(matrix_gz: Path) -> pd.DataFrame:
@@ -75,14 +83,34 @@ def build_ispy2_cohort(
     rdir.mkdir(parents=True, exist_ok=True)
     out.mkdir(parents=True, exist_ok=True)
 
-    matrix_gz = rdir / "GSE194040_series_matrix.txt.gz"
-    expr_gz = rdir / "GSE194040_gene_expr_n988.txt.gz"
+    matrix_files: list[Path] = []
+    expr_gz: Path | None = None
     if download:
-        print("[I-SPY2] Downloading GSE194040 series matrix & gene-level expression...")
-        download_file_stream(ISPY2_URLS["series_matrix"], matrix_gz)
-        download_file_stream(ISPY2_URLS["gene_expr"], expr_gz)
+        print("[I-SPY2] Discovering GSE194040 matrix & supplementary files from NCBI GEO...")
+        m_names = [f for f in _list_ncbi_dir(ISPY2_MATRIX_DIR_URL) if f.endswith("series_matrix.txt.gz")]
+        for mn in m_names:
+            dest = rdir / mn
+            print(f"  Downloading {mn} ...")
+            matrix_files.append(download_file_stream(ISPY2_MATRIX_DIR_URL + mn, dest))
 
-    meta_df = _parse_geo_series_matrix_metadata(matrix_gz)
+        s_names = _list_ncbi_dir(ISPY2_SUPPL_DIR_URL)
+        # Prefer geneLevel expression matrix (.txt.gz or .csv.gz)
+        expr_candidates = [
+            f for f in s_names if ("genelevel" in f.lower() or "geneexp" in f.lower()) and f.endswith(".gz")
+        ] or [f for f in s_names if f.endswith(".txt.gz")]
+        if not expr_candidates:
+            raise FileNotFoundError(f"No gene expression file found in {ISPY2_SUPPL_DIR_URL}: {s_names}")
+        chosen = expr_candidates[0]
+        print(f"  Downloading {chosen} ...")
+        expr_gz = download_file_stream(ISPY2_SUPPL_DIR_URL + chosen, rdir / chosen)
+    else:
+        matrix_files = sorted(rdir.glob("*series_matrix.txt.gz"))
+        cands = sorted(rdir.glob("*gene*txt.gz")) or sorted(rdir.glob("*.txt.gz"))
+        expr_gz = cands[0]
+
+    meta_frames = [_parse_geo_series_matrix_metadata(mf) for mf in matrix_files]
+    meta_df = pd.concat(meta_frames, ignore_index=True).drop_duplicates("gsm_id").reset_index(drop=True)
+    assert expr_gz is not None
     expr_raw = pd.read_csv(expr_gz, sep="\t", index_col=0, low_memory=False)
     expr_raw.index = expr_raw.index.astype(str).str.strip().str.upper()
     expr_raw = expr_raw.loc[~expr_raw.index.duplicated()]
