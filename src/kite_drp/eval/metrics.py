@@ -112,22 +112,49 @@ def per_drug_metrics(
     *,
     drug_column: str = "compound_uid",
     min_samples: int = 10,
+    strict_finite: bool = True,
 ) -> dict[str, Any]:
-    """逐药 PCC/SCC 与「显著优于 naive（逐药中位数）」比例。"""
+    """逐药 PCC/SCC（常量预测记 0.0 而不静默跳过，确保跨模型评估药集一致）。"""
     if "label_mask" in frame.columns:
         frame = frame.loc[frame["label_mask"]]
+    if strict_finite and len(frame):
+        yp_all = frame["y_pred"].to_numpy(dtype=np.float64)
+        if not np.isfinite(yp_all).all():
+            n_bad = int((~np.isfinite(yp_all)).sum())
+            raise ValueError(f"Non-finite predictions detected in per_drug_metrics: {n_bad} rows")
     rows: list[dict[str, Any]] = []
+    n_constant_pred_drugs = 0
     for drug, group in frame.groupby(drug_column, sort=True):
         if len(group) < min_samples:
             continue
-        metrics = regression_metrics(group["y_true"].to_numpy(), group["y_pred"].to_numpy())
+        yt = group["y_true"].to_numpy(dtype=np.float64)
+        yp = group["y_pred"].to_numpy(dtype=np.float64)
+        finite_mask = np.isfinite(yt) & np.isfinite(yp)
+        yt, yp = yt[finite_mask], yp[finite_mask]
+        if yt.size < min_samples or np.std(yt) == 0.0 or len(np.unique(yt)) < 2:
+            continue
+        metrics = regression_metrics(yt, yp)
+        is_const_pred = bool(np.std(yp) == 0.0 or len(np.unique(yp)) < 2)
+        if is_const_pred:
+            metrics["pcc"] = 0.0
+            metrics["scc"] = 0.0
+            n_constant_pred_drugs += 1
+        metrics["constant_pred"] = is_const_pred
         metrics["compound_uid"] = str(drug)
         rows.append(metrics)
     if not rows:
-        return {"n_drugs": 0, "pcc_mean": float("nan"), "scc_mean": float("nan")}
+        return {
+            "n_drugs": 0,
+            "n_constant_pred_drugs": 0,
+            "constant_pred_rate": 0.0,
+            "pcc_mean": float("nan"),
+            "scc_mean": float("nan"),
+        }
     result = pd.DataFrame(rows)
     return {
         "n_drugs": int(len(result)),
+        "n_constant_pred_drugs": int(n_constant_pred_drugs),
+        "constant_pred_rate": float(n_constant_pred_drugs / len(result)),
         "pcc_mean": float(result["pcc"].mean()),
         "pcc_median": float(result["pcc"].median()),
         "scc_mean": float(result["scc"].mean()),

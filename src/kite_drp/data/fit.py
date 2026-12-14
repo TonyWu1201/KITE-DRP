@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Protocol, Self
@@ -21,18 +22,21 @@ class FitScope:
     fold_id: int
     train_index_hash: str
     label_hash: str
+    allowed_pool_hash: str = ""
+    label_column: str = "ln_ic50"
 
     def fingerprint(self) -> str:
-        return io.hash_bytes(
-            io.canonical_json(
-                {
-                    "split_id": self.split_id,
-                    "fold_id": self.fold_id,
-                    "train_index_hash": self.train_index_hash,
-                    "label_hash": self.label_hash,
-                }
-            ).encode()
-        )
+        payload: dict[str, Any] = {
+            "split_id": self.split_id,
+            "fold_id": self.fold_id,
+            "train_index_hash": self.train_index_hash,
+            "label_hash": self.label_hash,
+        }
+        if self.allowed_pool_hash:
+            payload["allowed_pool_hash"] = self.allowed_pool_hash
+        if self.label_column != "ln_ic50":
+            payload["label_column"] = self.label_column
+        return io.hash_bytes(io.canonical_json(payload).encode())
 
 
 class FoldSafeTransform(Protocol):
@@ -88,13 +92,30 @@ class Standardizer:
         }
 
 
-def _train_labels(fold: dict[str, Any], labels: pd.DataFrame, protocol: str, seed: int) -> tuple[pd.DataFrame, pd.Series]:
+def _train_labels(
+    fold: dict[str, Any],
+    labels: pd.DataFrame,
+    protocol: str,
+    seed: int,
+    *,
+    allowed_cell_ids: set[str] | None = None,
+    restrict_to_main_pool: bool = False,
+) -> tuple[pd.DataFrame, pd.Series]:
     local = dict(fold)
     local["_seed"] = seed
     masks = fold_masks(local, labels, protocol)
+    domain_mask = pd.Series(True, index=labels.index)
     if "mapped" in labels.columns:
-        masks = {key: value & labels["mapped"].astype(bool) for key, value in masks.items()}
-    return labels.loc[masks["train"]].copy(), masks["train"]
+        domain_mask &= labels["mapped"].astype(bool)
+    if restrict_to_main_pool:
+        if "in_main_pool" in labels.columns:
+            domain_mask &= labels["in_main_pool"].astype(bool)
+        if "eligible_cell_line" in labels.columns:
+            domain_mask &= labels["eligible_cell_line"].astype(bool)
+    if allowed_cell_ids is not None:
+        domain_mask &= labels["cell_line_uid"].isin(allowed_cell_ids)
+    train_mask = masks["train"] & domain_mask
+    return labels.loc[train_mask].copy(), train_mask
 
 
 def _write_scaler(stats: pd.DataFrame, path: Path) -> None:
@@ -119,25 +140,61 @@ def fit_stats_for_fold(
     panel_min_frequency: float = 0.01,
     panel_max_genes: int = 500,
     external_panel: list[str] | None = None,
+    allowed_cell_ids: Iterable[str] | None = None,
+    restrict_to_main_pool: bool = False,
+    label_column: str = "ln_ic50",
 ) -> dict[str, Any]:
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
     protocol = str(split["protocol"])
-    train_labels, _ = _train_labels(fold, labels, protocol, seed)
+    allowed_set = (
+        {str(cell_id) for cell_id in allowed_cell_ids} if allowed_cell_ids is not None else None
+    )
+    train_labels, _ = _train_labels(
+        fold,
+        labels,
+        protocol,
+        seed,
+        allowed_cell_ids=allowed_set,
+        restrict_to_main_pool=restrict_to_main_pool,
+    )
     train_ids = sorted(train_labels["cell_line_uid"].unique().tolist())
+    if allowed_set is not None:
+        extra_cells = set(train_ids) - allowed_set
+        if extra_cells:
+            raise ValueError(f"Fit domain violation: {len(extra_cells)} cells outside allowed pool")
     train_index_hash = io.hash_bytes("\n".join(train_ids).encode())
+    if label_column not in train_labels.columns:
+        raise KeyError(f"label_column={label_column!r} not found in labels")
     label_hash = io.hash_dataframe(
-        train_labels[["cell_line_uid", "compound_uid", "ln_ic50"]],
+        train_labels[["cell_line_uid", "compound_uid", label_column]],
         sort_by=["cell_line_uid", "compound_uid"],
+    )
+    allowed_pool_hash = (
+        io.hash_bytes("\n".join(sorted(allowed_set)).encode()) if allowed_set is not None else ""
     )
     scope = FitScope(
         split_id=f"{protocol}_s{seed}",
         fold_id=int(fold["fold"]),
         train_index_hash=train_index_hash,
         label_hash=label_hash,
+        allowed_pool_hash=allowed_pool_hash,
+        label_column=label_column,
     )
 
-    label_stats = compound_stats(train_labels)
+    if label_column == "ln_ic50":
+        label_stats = compound_stats(train_labels)
+    else:
+        grouped = train_labels.groupby("compound_uid", sort=True)[label_column]
+        label_stats = pd.DataFrame(
+            {
+                "compound_uid": grouped.size().index,
+                "n_train": grouped.size().to_numpy(dtype=int),
+                "mean": grouped.mean().to_numpy(dtype=float),
+                "std": grouped.std(ddof=ddof).to_numpy(dtype=float),
+                "median": grouped.median().to_numpy(dtype=float),
+            }
+        )
     label_stats = label_stats[label_stats["n_train"] >= min_obs_per_compound].copy()
     label_stats["std"] = label_stats["std"].replace(0, np.nan).fillna(1.0)
     label_stats["fit_scope_hash"] = scope.fingerprint()
@@ -223,6 +280,8 @@ def fit_stats_for_fold(
             "fold_id": scope.fold_id,
             "train_index_hash": scope.train_index_hash,
             "label_hash": scope.label_hash,
+            "allowed_pool_hash": scope.allowed_pool_hash,
+            "label_column": scope.label_column,
             "fingerprint": scope.fingerprint(),
         },
         "n_train_cells": len(train_ids),
@@ -260,6 +319,9 @@ def fit_stats_for_split(
     mutation_model_ids: list[str] | None = None,
     mutation_genes: list[str] | None = None,
     external_panel: list[str] | None = None,
+    allowed_cell_ids: Iterable[str] | None = None,
+    restrict_to_main_pool: bool = False,
+    label_column: str = "ln_ic50",
 ) -> dict[str, Any]:
     seed = int(seed if seed is not None else split["seed"])
     protocol = str(split["protocol"])
@@ -284,6 +346,9 @@ def fit_stats_for_split(
             mutation_model_ids=mutation_model_ids,
             mutation_genes=mutation_genes,
             external_panel=external_panel,
+            allowed_cell_ids=allowed_cell_ids,
+            restrict_to_main_pool=restrict_to_main_pool,
+            label_column=label_column,
         )
         summary["folds"][int(fold["fold"])] = {
             "fingerprint": meta["fit_scope"]["fingerprint"],
@@ -301,6 +366,8 @@ def load_fit_scope(fold_dir: str | Path) -> FitScope:
         fold_id=int(payload["fold_id"]),
         train_index_hash=payload["train_index_hash"],
         label_hash=payload["label_hash"],
+        allowed_pool_hash=str(payload.get("allowed_pool_hash", "")),
+        label_column=str(payload.get("label_column", "ln_ic50")),
     )
 
 

@@ -325,6 +325,10 @@ def build_fold_features(
     # Full 18,396-gene GE + full 18,396-gene CNV + panel MU + lineage for dual-kernel Ridge
     x_teacher_full_ge = ge_std  # (N_cells, 18396)
 
+    # Ranked HVG order on train_idx (highest variance first)
+    hvg_variances = bundle.ge[train_idx].var(axis=0, ddof=1)
+    hvg_order = np.argsort(-hvg_variances, kind="mergesort").astype(np.int64)
+
     return {
         "student_tiers": student_tiers,
         "selected_genes": selected_genes,
@@ -334,4 +338,10 @@ def build_fold_features(
         "x_teacher_neural": x_teacher_neural,
         "x_teacher_full_ge": x_teacher_full_ge,
         "x_s0": x_s0,
+        "ge_z": ge_std,
+        "cnv_z": cnv_std,
+        "panel_cna_z": panel_cna_std,
+        "mut_burden_z": tmb_std,
+        "teacher_ge_hvg": teacher_ge_hvg,
+        "hvg_order": hvg_order,
     }
