@@ -78,9 +78,12 @@ def load_legacy_pathway_weights(
     processed_dir: str | Path = "data/processed",
 ) -> np.ndarray | None:
     p = Path(processed_dir) / "student_inputs" / "pathway_weights.npz"
-    if not p.is_file():
+    if not p.is_file() or p.stat().st_size < 10_000:
         return None
-    return np.load(p)["weights"].astype(np.float32)
+    try:
+        return np.load(p, allow_pickle=False)["weights"].astype(np.float32)
+    except Exception:
+        return None
 
 
 def _compute_train_drug_stats(
