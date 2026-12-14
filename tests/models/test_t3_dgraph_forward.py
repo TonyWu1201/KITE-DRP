@@ -210,3 +210,12 @@ def test_t3_static_and_zero_layer_paths() -> None:
         output = model(batch)
     assert torch.isfinite(output.y_hat).all()
     assert float(output.aux["dg_edge_residual"]) == 0.0
+
+
+def test_t3_zero_layer_autocast_dtype() -> None:
+    """graph_layers=0 时 hidden 可能被 autocast 成低精度，聚合缓冲需同 dtype。"""
+    model = _model(use_dynamic_edges=False, graph_layers=0)
+    batch = _batch()
+    with torch.autocast("cpu", dtype=torch.bfloat16), torch.no_grad():
+        output = model(batch)
+    assert torch.isfinite(output.y_hat).all()

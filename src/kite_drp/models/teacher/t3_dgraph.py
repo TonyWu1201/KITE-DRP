@@ -237,12 +237,12 @@ class DynamicGraphPrior(nn.Module):
             hidden = norm(hidden)
 
         support_out = torch.tanh(self.support_readout(hidden).squeeze(-1))
-        counts = h_node.new_zeros(n_pairs)
-        counts = counts.index_add(0, node_pair, h_node.new_ones(h_node.size(0)))
-        mean_hidden = h_node.new_zeros((n_pairs, self.graph_hidden))
+        counts = hidden.new_zeros(n_pairs)
+        counts = counts.index_add(0, node_pair, hidden.new_ones(h_node.size(0)))
+        mean_hidden = hidden.new_zeros((n_pairs, self.graph_hidden))
         mean_hidden = mean_hidden.index_add(0, node_pair, hidden)
         mean_hidden = mean_hidden / counts.clamp_min(1.0).unsqueeze(-1)
-        max_hidden = h_node.new_full((n_pairs, self.graph_hidden), float("-inf"))
+        max_hidden = hidden.new_full((n_pairs, self.graph_hidden), float("-inf"))
         if hidden.size(0):
             max_hidden = max_hidden.scatter_reduce(
                 0,
@@ -254,7 +254,7 @@ class DynamicGraphPrior(nn.Module):
         max_hidden = torch.where(
             counts.unsqueeze(-1) > 0,
             max_hidden,
-            h_node.new_zeros(max_hidden.shape),
+            hidden.new_zeros(max_hidden.shape),
         )
         prior_latent = torch.cat([mean_hidden, max_hidden], dim=-1)
 
