@@ -30,12 +30,25 @@ from kite_drp.v2.data.crispr import SILENT_VARIANT_CLASSES, download_file_stream
 
 CORE_8_CANCERS = ("BRCA", "LUAD", "LUSC", "COAD", "OV", "CESC", "SKCM", "GBM")
 
-XENA_PANCAN_BASE = "https://tcga-pancan-atlas-hub.s3.us-east-1.amazonaws.com/download"
-XENA_URLS = {
-    "expr": f"{XENA_PANCAN_BASE}/EB%2B%2BAdjustPANCAN_IlluminaHiSeq_RNASeqV2.geneExp.xena.gz",
-    "mut": f"{XENA_PANCAN_BASE}/mc3.v0.2.8.PUBLIC.xena.gz",
-    "cnv": f"{XENA_PANCAN_BASE}/Gistic2_CopyNumber_Gistic2_all_data_by_genes.gz",
-    "cdr": f"{XENA_PANCAN_BASE}/Survival_SupplementalTable_S1_20171025_xena_sp",
+XENA_MIRRORS: dict[str, list[str]] = {
+    "expr": [
+        "https://pancanatlas.xenahubs.net/download/EB++AdjustPANCAN_IlluminaHiSeq_RNASeqV2.geneExp.xena.gz",
+        "https://tcga.xenahubs.net/download/TCGA.PANCAN.sampleMap/HiSeqV2_PANCAN.gz",
+        "https://tcga-pancan-atlas-hub.s3.us-east-1.amazonaws.com/download/EB%2B%2BAdjustPANCAN_IlluminaHiSeq_RNASeqV2.geneExp.xena.gz",
+    ],
+    "mut": [
+        "https://pancanatlas.xenahubs.net/download/mc3.v0.2.8.PUBLIC.xena.gz",
+        "https://tcga-pancan-atlas-hub.s3.us-east-1.amazonaws.com/download/mc3.v0.2.8.PUBLIC.xena.gz",
+    ],
+    "cnv": [
+        "https://pancanatlas.xenahubs.net/download/broad.mit.edu_PANCAN_Genome_Wide_SNP_6_whitelisted.gene.xena.gz",
+        "https://tcga.xenahubs.net/download/TCGA.PANCAN.sampleMap/Gistic2_CopyNumber_Gistic2_all_data_by_genes.gz",
+        "https://tcga.xenahubs.net/download/TCGA.PANCAN.sampleMap/Gistic2_CopyNumber_Gistic2_all_thresholded.by_genes.gz",
+    ],
+    "cdr": [
+        "https://pancanatlas.xenahubs.net/download/Survival_SupplementalTable_S1_20171025_xena_sp",
+        "https://tcga-pancan-atlas-hub.s3.us-east-1.amazonaws.com/download/Survival_SupplementalTable_S1_20171025_xena_sp",
+    ],
 }
 
 
@@ -62,10 +75,20 @@ def download_xena_pancancer_files(
     }
     paths: dict[str, Path] = {}
     for key, fname in names.items():
-        url = XENA_URLS[key]
         dest = root / fname
         print(f"[TCGA Xena] Ensuring {fname} ...")
-        paths[key] = download_file_stream(url, dest)
+        last_err: Exception | None = None
+        for url in XENA_MIRRORS[key]:
+            try:
+                paths[key] = download_file_stream(url, dest)
+                print(f"  OK from {url} ({dest.stat().st_size / 1e6:.1f} MB)")
+                last_err = None
+                break
+            except Exception as exc:
+                print(f"  Mirror failed ({url}): {exc}")
+                last_err = exc
+        if last_err is not None:
+            raise RuntimeError(f"All Xena mirrors failed for {key}: {last_err}") from last_err
     return paths
 
 

@@ -67,10 +67,15 @@ def main() -> None:
     out.mkdir(parents=True, exist_ok=True)
     summaries: dict[str, Any] = {}
 
-    # Load WP2 summaries if already built
+    # Load existing summaries so partial resume still builds a complete manifest
     for key, fname in [
         ("gdsc2_master", "gdsc2_master_audit.json"),
         ("external_holdout_lock", "external_holdout_lock.json"),
+        ("pathways_and_panels", "hallmark_pathways_summary.json"),
+        ("crispr_chronos", "crispr_chronos_summary.json"),
+        ("external_cell_inputs", "external_cell_inputs_summary.json"),
+        ("tcga_pancancer", "tcga_pancancer/tcga_pancancer_summary.json"),
+        ("clinical_ispy2", "clinical_ispy2/ispy2_summary.json"),
     ]:
         fp = out / fname
         if fp.is_file():
