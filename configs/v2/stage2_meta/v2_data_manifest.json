@@ -1,0 +1,539 @@
+{
+  "schema_version": "v2.0-stage2",
+  "created_utc": "2026-12-14T13:33:15Z",
+  "n_artifacts": 16,
+  "total_mb": 385.43,
+  "summaries": {
+    "gdsc2_master": {
+      "n_pairs": 176217,
+      "n_cells": 715,
+      "n_drugs": 286,
+      "n_canonical_source_groups": 715,
+      "y_auc_mean": 0.11506199091672897,
+      "y_auc_std": 0.1416943073272705,
+      "extrapolated_ic50_fraction": 0.7277220699478484,
+      "drugs_with_conc_window": 286,
+      "closure_info": {
+        "n_models": 2105,
+        "n_canonical_source_groups": 1909,
+        "n_sanger_records_scanned": 2292,
+        "multi_model_groups": 163
+      },
+      "split_audit": {
+        "p1_lco_s0.json": {
+          "protocol": "p1_lco",
+          "seed": 0,
+          "n_folds": 5,
+          "total_group_conflicts": 0,
+          "passed": true,
+          "sha256": "a3c23ed9c55709567396d238cdedaf04d32903090cadd2e5da2aa62229fb7da7",
+          "folds": [
+            {
+              "fold": 0,
+              "n_train": 441,
+              "n_val": 131,
+              "n_test": 143,
+              "tr_te_group_conflicts": [],
+              "tr_va_group_conflicts": [],
+              "va_te_group_conflicts": []
+            },
+            {
+              "fold": 1,
+              "n_train": 433,
+              "n_val": 151,
+              "n_test": 131,
+              "tr_te_group_conflicts": [],
+              "tr_va_group_conflicts": [],
+              "va_te_group_conflicts": []
+            },
+            {
+              "fold": 2,
+              "n_train": 425,
+              "n_val": 139,
+              "n_test": 151,
+              "tr_te_group_conflicts": [],
+              "tr_va_group_conflicts": [],
+              "va_te_group_conflicts": []
+            },
+            {
+              "fold": 3,
+              "n_train": 425,
+              "n_val": 151,
+              "n_test": 139,
+              "tr_te_group_conflicts": [],
+              "tr_va_group_conflicts": [],
+              "va_te_group_conflicts": []
+            },
+            {
+              "fold": 4,
+              "n_train": 421,
+              "n_val": 143,
+              "n_test": 151,
+              "tr_te_group_conflicts": [],
+              "tr_va_group_conflicts": [],
+              "va_te_group_conflicts": []
+            }
+          ]
+        },
+        "p1_lco_s1.json": {
+          "protocol": "p1_lco",
+          "seed": 1,
+          "n_folds": 5,
+          "total_group_conflicts": 0,
+          "passed": true,
+          "sha256": "8b5ada524a0f564f621aa14ba64d2059b9c099ad6da4234a6d82b408d76cedcc",
+          "folds": [
+            {
+              "fold": 0,
+              "n_train": 430,
+              "n_val": 137,
+              "n_test": 148,
+              "tr_te_group_conflicts": [],
+              "tr_va_group_conflicts": [],
+              "va_te_group_conflicts": []
+            },
+            {
+              "fold": 1,
+              "n_train": 443,
+              "n_val": 135,
+              "n_test": 137,
+              "tr_te_group_conflicts": [],
+              "tr_va_group_conflicts": [],
+              "va_te_group_conflicts": []
+            },
+            {
+              "fold": 2,
+              "n_train": 431,
+              "n_val": 149,
+              "n_test": 135,
+              "tr_te_group_conflicts": [],
+              "tr_va_group_conflicts": [],
+              "va_te_group_conflicts": []
+            },
+            {
+              "fold": 3,
+              "n_train": 420,
+              "n_val": 146,
+              "n_test": 149,
+              "tr_te_group_conflicts": [],
+              "tr_va_group_conflicts": [],
+              "va_te_group_conflicts": []
+            },
+            {
+              "fold": 4,
+              "n_train": 421,
+              "n_val": 148,
+              "n_test": 146,
+              "tr_te_group_conflicts": [],
+              "tr_va_group_conflicts": [],
+              "va_te_group_conflicts": []
+            }
+          ]
+        },
+        "p1_lco_s2.json": {
+          "protocol": "p1_lco",
+          "seed": 2,
+          "n_folds": 5,
+          "total_group_conflicts": 0,
+          "passed": true,
+          "sha256": "a1b2ade2d8bc022fd2af75095e273e3b46e70ccd961ed5e35bd67c354f8bb571",
+          "folds": [
+            {
+              "fold": 0,
+              "n_train": 425,
+              "n_val": 146,
+              "n_test": 144,
+              "tr_te_group_conflicts": [],
+              "tr_va_group_conflicts": [],
+              "va_te_group_conflicts": []
+            },
+            {
+              "fold": 1,
+              "n_train": 427,
+              "n_val": 142,
+              "n_test": 146,
+              "tr_te_group_conflicts": [],
+              "tr_va_group_conflicts": [],
+              "va_te_group_conflicts": []
+            },
+            {
+              "fold": 2,
+              "n_train": 436,
+              "n_val": 137,
+              "n_test": 142,
+              "tr_te_group_conflicts": [],
+              "tr_va_group_conflicts": [],
+              "va_te_group_conflicts": []
+            },
+            {
+              "fold": 3,
+              "n_train": 432,
+              "n_val": 146,
+              "n_test": 137,
+              "tr_te_group_conflicts": [],
+              "tr_va_group_conflicts": [],
+              "va_te_group_conflicts": []
+            },
+            {
+              "fold": 4,
+              "n_train": 425,
+              "n_val": 144,
+              "n_test": 146,
+              "tr_te_group_conflicts": [],
+              "tr_va_group_conflicts": [],
+              "va_te_group_conflicts": []
+            }
+          ]
+        },
+        "p4_lto_s0.json": {
+          "protocol": "p4_lto",
+          "seed": 0,
+          "n_folds": 9,
+          "total_group_conflicts": 0,
+          "passed": true,
+          "sha256": "4b35bfd4143455e799c11170ea737963735cb47747dacfcb6dccf97261e2c271",
+          "folds": [
+            {
+              "fold": 0,
+              "n_train": 470,
+              "n_val": 12,
+              "n_test": 27,
+              "tr_te_group_conflicts": [],
+              "tr_va_group_conflicts": [],
+              "va_te_group_conflicts": []
+            },
+            {
+              "fold": 1,
+              "n_train": 450,
+              "n_val": 18,
+              "n_test": 41,
+              "tr_te_group_conflicts": [],
+              "tr_va_group_conflicts": [],
+              "va_te_group_conflicts": []
+            },
+            {
+              "fold": 2,
+              "n_train": 454,
+              "n_val": 27,
+              "n_test": 28,
+              "tr_te_group_conflicts": [],
+              "tr_va_group_conflicts": [],
+              "va_te_group_conflicts": []
+            },
+            {
+              "fold": 3,
+              "n_train": 434,
+              "n_val": 41,
+              "n_test": 34,
+              "tr_te_group_conflicts": [],
+              "tr_va_group_conflicts": [],
+              "va_te_group_conflicts": []
+            },
+            {
+              "fold": 4,
+              "n_train": 382,
+              "n_val": 28,
+              "n_test": 99,
+              "tr_te_group_conflicts": [],
+              "tr_va_group_conflicts": [],
+              "va_te_group_conflicts": []
+            },
+            {
+              "fold": 5,
+              "n_train": 425,
+              "n_val": 34,
+              "n_test": 50,
+              "tr_te_group_conflicts": [],
+              "tr_va_group_conflicts": [],
+              "va_te_group_conflicts": []
+            },
+            {
+              "fold": 6,
+              "n_train": 470,
+              "n_val": 15,
+              "n_test": 24,
+              "tr_te_group_conflicts": [],
+              "tr_va_group_conflicts": [],
+              "va_te_group_conflicts": []
+            },
+            {
+              "fold": 7,
+              "n_train": 469,
+              "n_val": 17,
+              "n_test": 23,
+              "tr_te_group_conflicts": [],
+              "tr_va_group_conflicts": [],
+              "va_te_group_conflicts": []
+            },
+            {
+              "fold": 8,
+              "n_train": 469,
+              "n_val": 12,
+              "n_test": 28,
+              "tr_te_group_conflicts": [],
+              "tr_va_group_conflicts": [],
+              "va_te_group_conflicts": []
+            }
+          ]
+        }
+      },
+      "cell_ids_hash": "c90b778f27d2dfad4382ed55b368db98a5d5155656cbce83c11367e9d7fbb1bd",
+      "source_groups_hash": "eff00d9061105e13216f047d2b06cef3a4ed48df18fa80848fa23301435ea8a1",
+      "master_sha256": "204f3c505976491c8b8399aa5fdd8fa0d5d6f421f6f37cba6ac3337baa63ad1b"
+    },
+    "external_holdout_lock": {
+      "schema_version": "v2.0",
+      "policy": "STRICT_EXTERNAL_HOLDOUT_DO_NOT_USE_IN_TRAINING_OR_TUNING",
+      "gdsc2_n_cells": 715,
+      "gdsc2_n_source_groups": 715,
+      "gdsc2_source_groups_hash": "eff00d9061105e13216f047d2b06cef3a4ed48df18fa80848fa23301435ea8a1",
+      "n_holdout_cells_union": 229,
+      "n_holdout_source_groups_union": 228,
+      "holdout_cells_hash": "cac47b683a8b3a1f45f36b83179ace91df7e7f74b3812110f9b4fa00be128973",
+      "holdout_source_groups_hash": "00cb5a366dc396e4afea62cce24b85a0dc7f253f4fdc2c41aa6dd1f3ce429933",
+      "ctrpv2_summary": {
+        "n_pairs": 61378,
+        "n_window_valid_pairs": 61373,
+        "n_cells": 837,
+        "n_drugs": 88,
+        "n_window_valid_drugs": 88,
+        "match_methods": {
+          "inchikey_exact": 71,
+          "inchikey_connectivity": 10,
+          "drug_name_norm": 7
+        },
+        "ambiguous_cell_names_excluded": 3
+      },
+      "prism_summary": {
+        "n_pairs": 58081,
+        "n_window_valid_pairs": 58025,
+        "n_cells": 480,
+        "n_drugs": 125,
+        "n_window_valid_drugs": 125,
+        "match_methods": {
+          "inchikey_exact": 108,
+          "inchikey_connectivity": 9,
+          "drug_name_norm": 8
+        }
+      },
+      "ctrpv2": {
+        "train_augment": {
+          "path": "data/processed/v2/ctrpv2_train_augment.parquet",
+          "sha256": "91c1f8b1c5c51f6876c2bd0827bbd7e389bb72265d9520cccabe2a1be8595144",
+          "n_pairs": 42773,
+          "n_window_valid_pairs": 42770,
+          "n_cells": 580,
+          "n_drugs": 88
+        },
+        "external_holdout": {
+          "path": "data/processed/v2/ctrpv2_external_holdout.parquet",
+          "sha256": "d9fb7f67f2defa25ee84aef6a52193d55f91b2be09092135c9b471ae341bcc01",
+          "n_pairs": 15880,
+          "n_window_valid_pairs": 15878,
+          "n_cells": 219,
+          "n_source_groups": 218,
+          "n_drugs": 88,
+          "n_window_valid_drugs": 88
+        }
+      },
+      "prism": {
+        "train_augment": {
+          "path": "data/processed/v2/prism_train_augment.parquet",
+          "sha256": "615bb73d54949a05454c0d6cff99384515332a1402fa2fd28670b437fbd2662d",
+          "n_pairs": 42394,
+          "n_window_valid_pairs": 42349,
+          "n_cells": 350,
+          "n_drugs": 125
+        },
+        "external_holdout": {
+          "path": "data/processed/v2/prism_external_holdout.parquet",
+          "sha256": "1091ba603ee63232cca5c16ea1cc8b8939d4f17d517f1b6360b5e5c263001b33",
+          "n_pairs": 13605,
+          "n_window_valid_pairs": 13594,
+          "n_cells": 113,
+          "n_source_groups": 112,
+          "n_drugs": 125,
+          "n_window_valid_drugs": 125
+        }
+      }
+    },
+    "pathways_and_panels": {
+      "hallmark_pathways_path": "/content/drive/MyDrive/KITE-DRP-v2/data_v2/hallmark_pathways.npz",
+      "hallmark_pathways_sha256": "292b8f32a2bc6d41cf504c666f557239f624ca8a3c460747c9d71704494a5078",
+      "reference_panels_path": "/content/drive/MyDrive/KITE-DRP-v2/data_v2/reference_gene_panels.json",
+      "reference_panels_sha256": "974a9e9bae0e71d21ca2196f1880898a3dd4dd7e5e1911513942d59719636110",
+      "n_total_pathways": 67,
+      "n_hallmark": 50,
+      "n_curated_resistance": 17,
+      "median_genes_per_pathway": 156.0,
+      "l1000_in_ge": 944,
+      "oncokb_in_ge": 1027,
+      "pam50_in_ge": 50
+    },
+    "crispr_chronos": {
+      "path": "/content/drive/MyDrive/KITE-DRP-v2/data_v2/crispr_chronos.npz",
+      "sha256": "804c6c2cecec6983911e7fc9e51bd0b3c540a06563dae67b5c253ef65f0d9a60",
+      "n_raw_crispr_cells": 1178,
+      "n_raw_crispr_genes": 17916,
+      "n_pan_essential_excluded": 1523,
+      "n_selected_genes": 400,
+      "n_selected_drug_targets": 216,
+      "n_selected_panel_genes": 266,
+      "gdsc_n_cells": 715,
+      "gdsc_n_observed": 538,
+      "gdsc_coverage_rate": 0.7524475524475525,
+      "ext_n_cells": 229,
+      "ext_n_observed": 155,
+      "ext_coverage_rate": 0.6768558951965066
+    },
+    "external_cell_inputs": {
+      "path": "/content/drive/MyDrive/KITE-DRP-v2/data_v2/external_cell_inputs.npz",
+      "sha256": "e534cdf1996ebfb37c1bf8f478b008f3eb453f5e2da29603e5d6b6624e9a6b79",
+      "n_external_cells": 229,
+      "n_ge_observed": 223,
+      "n_mu_observed": 219,
+      "n_cnv_observed": 219,
+      "n_all_three_observed": 216,
+      "ge_gene_overlap": 18070,
+      "panel_cnv_gene_overlap": 461
+    },
+    "tcga_pancancer": {
+      "unlabeled_pool": {
+        "path": "/content/drive/MyDrive/KITE-DRP-v2/data_v2/tcga_pancancer/tcga_pancan_unlabeled_ge.npz",
+        "sha256": "e6c168a78db3a39a5d5e215a8e6ee390790370fc5c3bd3e622128846c4213369",
+        "n_patients": 10069,
+        "n_cancers": 32,
+        "n_ge_genes_mapped": 15905
+      },
+      "clinical_8cancer": {
+        "npz_path": "/content/drive/MyDrive/KITE-DRP-v2/data_v2/tcga_pancancer/tcga_8cancer_clinical.npz",
+        "npz_sha256": "be8a0b3732a0e257e8f22a71e193502787d542a6297f1ee42fd188fa7e909057",
+        "meta_path": "/content/drive/MyDrive/KITE-DRP-v2/data_v2/tcga_pancancer/tcga_8cancer_meta.parquet",
+        "meta_sha256": "9b5ebdc5dea178963b3460a3f88da21dfdf39468d40b0e9af3703c2abec1e472",
+        "n_patients": 3790,
+        "n_mu_observed": 2976,
+        "n_cnv_observed": 3672,
+        "n_complete_multiomics": 2897,
+        "n_panel_cnv_genes_mapped": 440,
+        "per_cancer_counts": {
+          "BRCA": 1095,
+          "LUAD": 515,
+          "LUSC": 501,
+          "SKCM": 469,
+          "COAD": 449,
+          "OV": 304,
+          "CESC": 304,
+          "GBM": 153
+        }
+      }
+    },
+    "clinical_ispy2": {
+      "npz_path": "/content/drive/MyDrive/KITE-DRP-v2/data_v2/clinical_ispy2/ispy2_clinical.npz",
+      "npz_sha256": "2590dd216397aa9397294181ff31e2777cad46a61694c253b150acd5ca0f86d8",
+      "meta_path": "/content/drive/MyDrive/KITE-DRP-v2/data_v2/clinical_ispy2/ispy2_meta.parquet",
+      "meta_sha256": "1647bd3f97f891a9c9b25322f8da8247e481720db73992930be2245059c37046",
+      "n_patients": 987,
+      "n_pcr_labeled": 987,
+      "pcr_positive_rate": 0.3232016210739615,
+      "n_ge_genes_mapped": 16113,
+      "arm_counts": {
+        "Paclitaxel": 179,
+        "Paclitaxel + AMG 386": 114,
+        "Paclitaxel + Neratinib": 114,
+        "Paclitaxel + Ganitumab": 106,
+        "Paclitaxel + Ganetespib": 93,
+        "Paclitaxel + ABT 888 + Carboplatin": 71,
+        "Paclitaxel + Pembrolizumab": 69,
+        "Paclitaxel + MK-2206": 60,
+        "T-DM1 + Pertuzumab": 52,
+        "Paclitaxel + Pertuzumab + Trastuzumab": 44,
+        "Paclitaxel + MK-2206 + Trastuzumab": 34,
+        "Paclitaxel + Trastuzumab": 31,
+        "Paclitaxel + AMG 386 + Trastuzumab": 19,
+        "Paclitaxel + AMG-386": 1
+      }
+    }
+  },
+  "artifacts": [
+    {
+      "relpath": "clinical_ispy2/ispy2_clinical.npz",
+      "bytes": 27179118,
+      "sha256": "2590dd216397aa9397294181ff31e2777cad46a61694c253b150acd5ca0f86d8"
+    },
+    {
+      "relpath": "clinical_ispy2/ispy2_meta.parquet",
+      "bytes": 47890,
+      "sha256": "1647bd3f97f891a9c9b25322f8da8247e481720db73992930be2245059c37046"
+    },
+    {
+      "relpath": "clinical_ispy2/ispy2_summary.json",
+      "bytes": 1015,
+      "sha256": "d2aab172778e62f1e419c54b6eca49548c986a21c85dc7f3feb6b2434a9ed136"
+    },
+    {
+      "relpath": "crispr_chronos.npz",
+      "bytes": 1041290,
+      "sha256": "804c6c2cecec6983911e7fc9e51bd0b3c540a06563dae67b5c253ef65f0d9a60"
+    },
+    {
+      "relpath": "crispr_chronos_summary.json",
+      "bytes": 531,
+      "sha256": "8f9bb7d15451483892f0259811acd30bebfdcde92c72ee59d1cf8e71ddffabc6"
+    },
+    {
+      "relpath": "external_cell_inputs.npz",
+      "bytes": 9768836,
+      "sha256": "e534cdf1996ebfb37c1bf8f478b008f3eb453f5e2da29603e5d6b6624e9a6b79"
+    },
+    {
+      "relpath": "external_cell_inputs_summary.json",
+      "bytes": 355,
+      "sha256": "b04cc9e02a6a96131a7dc004740b7e479e48411ff3af6d6ea3b1cf56f7c53cb4"
+    },
+    {
+      "relpath": "external_holdout_lock.json",
+      "bytes": 11378,
+      "sha256": "d1363dc5bbe46755efa46832ed403f5655356a967e86876a33f4296b519b33c8"
+    },
+    {
+      "relpath": "gdsc2_master_audit.json",
+      "bytes": 7309,
+      "sha256": "ea5bf1b3383adc65d16a3f2fd936135306b2a363ff434d37c0d910a606036c33"
+    },
+    {
+      "relpath": "hallmark_pathways.npz",
+      "bytes": 98372,
+      "sha256": "292b8f32a2bc6d41cf504c666f557239f624ca8a3c460747c9d71704494a5078"
+    },
+    {
+      "relpath": "hallmark_pathways_summary.json",
+      "bytes": 573,
+      "sha256": "ac41743855cec17846f45bd88f47079738357fe4946fdb69d7dbe7acb4320d69"
+    },
+    {
+      "relpath": "reference_gene_panels.json",
+      "bytes": 37811,
+      "sha256": "974a9e9bae0e71d21ca2196f1880898a3dd4dd7e5e1911513942d59719636110"
+    },
+    {
+      "relpath": "tcga_pancancer/tcga_8cancer_clinical.npz",
+      "bytes": 96983623,
+      "sha256": "be8a0b3732a0e257e8f22a71e193502787d542a6297f1ee42fd188fa7e909057"
+    },
+    {
+      "relpath": "tcga_pancancer/tcga_8cancer_meta.parquet",
+      "bytes": 76291,
+      "sha256": "9b5ebdc5dea178963b3460a3f88da21dfdf39468d40b0e9af3703c2abec1e472"
+    },
+    {
+      "relpath": "tcga_pancancer/tcga_pancan_unlabeled_ge.npz",
+      "bytes": 250171343,
+      "sha256": "e6c168a78db3a39a5d5e215a8e6ee390790370fc5c3bd3e622128846c4213369"
+    },
+    {
+      "relpath": "tcga_pancancer/tcga_pancancer_summary.json",
+      "bytes": 1032,
+      "sha256": "4bc6c8570a5affba3a0ce49fab800d24d2b1eb23b1c7e9ab2c4b0293c60725ab"
+    }
+  ]
+}
