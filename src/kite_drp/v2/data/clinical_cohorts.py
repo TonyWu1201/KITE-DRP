@@ -94,10 +94,12 @@ def build_ispy2_cohort(
             matrix_files.append(download_file_stream(ISPY2_MATRIX_DIR_URL + mn, dest))
 
         s_names = _list_ncbi_dir(ISPY2_SUPPL_DIR_URL)
-        # Prefer geneLevel expression matrix (.txt.gz or .csv.gz)
-        expr_candidates = [
-            f for f in s_names if ("genelevel" in f.lower() or "geneexp" in f.lower()) and f.endswith(".gz")
-        ] or [f for f in s_names if f.endswith(".txt.gz")]
+        # Strictly prefer GeneLevel (HGNC symbols, n=988) over ProbeLevel (Agilent probes)
+        expr_candidates = (
+            [f for f in s_names if "genelevel" in f.lower() and f.endswith(".gz")]
+            or [f for f in s_names if "geneexp" in f.lower() and "probe" not in f.lower() and f.endswith(".gz")]
+            or [f for f in s_names if f.endswith(".txt.gz")]
+        )
         if not expr_candidates:
             raise FileNotFoundError(f"No gene expression file found in {ISPY2_SUPPL_DIR_URL}: {s_names}")
         chosen = expr_candidates[0]
