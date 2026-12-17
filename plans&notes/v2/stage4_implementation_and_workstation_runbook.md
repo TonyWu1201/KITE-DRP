@@ -37,18 +37,20 @@
 
 ```bash
 cd /mnt/disk2/srtp2026/KITE-DRP
-uv sync --extra train
+# 工作站使用 /tmp/kite-venv（已通过代理 10.208.144.75:7890 完成 uv sync --extra train）
 tmux new -s kite-stage4
-uv run python scripts/v2/run_stage4_students.py --stage sentinel --device cuda --selector-seeds 2 --resume
-uv run python scripts/v2/run_stage4_students.py --stage train --device cuda --variants S0_Lite S1_64_Lite S1_128_Lite S2_256_Lite S0_Standard S1_128_Standard S2_256_Standard S2_L1000_Standard S3_AnyModal_128_Lite --resume
+/tmp/kite-venv/bin/python scripts/v2/run_stage4_students.py --stage sentinel --selector-method attribution --device cuda --resume
+/tmp/kite-venv/bin/python scripts/v2/run_stage4_students.py --stage train --device cuda --variants S0_Lite S1_64_Lite S1_128_Lite S2_256_Lite S0_Standard S1_128_Standard S2_256_Standard S2_L1000_Standard S3_AnyModal_128_Lite --resume
 ```
+
+> **哨兵方法切换（R4 预案触发）**：直接 Concrete/Gumbel-TopK 门控在真实 `p1_lco_s0_f0` 上两个 selector seed 的 top-K 集合 Jaccard=0（选出的基因近似随机、且无法稳定优于 HVG）。已保留 `--selector-method concrete` 代码与测试，但将默认切换为折内教师引导 dual-ridge 归因 + 5 个来源组子采样平均 + 相关去冗余（`--selector-method attribution`）；子采样 top-K Jaccard 从 0 提升至约 0.2–0.5。该切换属于规划允许的 R4 备选，并将在 Stage 4 报告中如实披露。
 
 负对照示例（同架构/同 epoch/同内部划分）：
 
 ```bash
-uv run python scripts/v2/run_stage4_students.py --stage train --device cuda --control scratch --variants S0_Lite S1_128_Lite --resume
-uv run python scripts/v2/run_stage4_students.py --stage train --device cuda --control shuffled --variants S1_128_Lite --resume
-uv run python scripts/v2/run_stage4_students.py --stage train --device cuda --control self_kd --variants S1_128_Lite --resume
+/tmp/kite-venv/bin/python scripts/v2/run_stage4_students.py --stage train --device cuda --control scratch --variants S0_Lite S1_128_Lite --resume
+/tmp/kite-venv/bin/python scripts/v2/run_stage4_students.py --stage train --device cuda --control shuffled --variants S1_128_Lite --resume
+/tmp/kite-venv/bin/python scripts/v2/run_stage4_students.py --stage train --device cuda --control self_kd --variants S1_128_Lite --resume
 ```
 
 同预算哨兵基线：`--panel-source random|hvg|l1000_topk|oncokb_topk`（后两者需 `reference_gene_panels.json`）。
