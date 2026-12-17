@@ -1,0 +1,62 @@
+# KITE-DRP v2.0 Stage 4 student architecture and training defaults (reference config).
+# The CLI in scripts/v2/run_stage4_students.py exposes the same knobs as flags.
+schema: kite_stage4_students_v1
+capacity_tiers:
+  lite:
+    hidden_dim: 192
+    depth: 2
+    block_rank: 64
+    drug_dim: 64
+    crispr_hidden: 96
+    new_drug_hidden: 96
+    parameter_budget: [300000, 800000]
+  standard:
+    hidden_dim: 352
+    depth: 3
+    block_rank: 96
+    drug_dim: 64
+    crispr_hidden: 176
+    new_drug_hidden: 128
+    parameter_budget: [1150000, 1350000]
+variants:
+  primary:
+    - S0_Lite
+    - S1_64_Lite
+    - S1_128_Lite
+    - S2_256_Lite
+    - S0_Standard
+    - S1_128_Standard
+    - S2_256_Standard
+    - S2_L1000_Standard
+    - S3_AnyModal_128_Lite
+sentinel:
+  k_values: [32, 64, 128, 256]
+  selector_tier: lite
+  selector_seeds: 2
+  selector_temperature: 1.0
+  epochs: 50
+  patience: 12
+distill_loss:
+  huber_delta: 0.1
+  nll_weight: 0.05
+  response_weight: 1.0
+  rank_weight: 0.20
+  rep_weight: 0.05
+  rel_weight: 0.05
+  bio_weight: 0.05
+  diversity_weight: 0.01
+  rank_temperature: 0.5
+  teacher_std_floor: 0.02
+training:
+  epochs: 80
+  batch_size: 64
+  patience: 16
+  eval_every: 2
+  lr: 0.0015
+  weight_decay: 0.0001
+  warmup_epochs: 5
+  ramp_epochs: 10
+  cal_fraction: 0.15
+  self_kd_folds: 3
+  seed: 42
+modality_dropout_probs: [0.08, 0.08, 0.03, 0.08, 0.30]
