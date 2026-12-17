@@ -43,7 +43,7 @@ tmux new -s kite-stage4
 /tmp/kite-venv/bin/python scripts/v2/run_stage4_students.py --stage train --device cuda --variants S0_Lite S1_64_Lite S1_128_Lite S2_256_Lite S0_Standard S1_128_Standard S2_256_Standard S2_L1000_Standard S3_AnyModal_128_Lite --resume
 ```
 
-> **哨兵方法切换（R4 预案触发）**：直接 Concrete/Gumbel-TopK 门控在真实 `p1_lco_s0_f0` 上两个 selector seed 的 top-K 集合 Jaccard=0（选出的基因近似随机、且无法稳定优于 HVG）。已保留 `--selector-method concrete` 代码与测试，但将默认切换为折内教师引导 dual-ridge 归因 + 5 个来源组子采样平均 + 相关去冗余（`--selector-method attribution`）；子采样 top-K Jaccard 从 0 提升至约 0.2–0.5。该切换属于规划允许的 R4 备选，并将在 Stage 4 报告中如实披露。
+> **哨兵方法切换（R4 预案触发）**：直接 Concrete/Gumbel-TopK 门控在真实 `p1_lco_s0_f0` 上两个 selector seed 的 top-K 集合 Jaccard=0（选出的基因近似随机、且无法稳定优于 HVG）。已保留 `--selector-method concrete` 代码与测试；随后在 seed 0 五折上比较了纯归因、去冗余归因、不同岭系数与 HVG 候选池混合方案：纯归因+去冗余 0.2524、纯归因 0.2581、纯 HVG-128 0.2603、**HVG 4K 候选池 + 教师归因排序（hybrid，K=128 时池=512）0.2674**。最终默认锁定 `--selector-method hybrid`（候选池与归因统计均严格折内）；仍如实披露这是两阶段归因与无监督方差预筛的混合备选，而非原计划的端到端可微门控。
 
 负对照示例（同架构/同 epoch/同内部划分）：
 
