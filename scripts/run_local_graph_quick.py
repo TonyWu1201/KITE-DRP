@@ -189,6 +189,36 @@ VARIANTS: dict[str, dict[str, Any]] = {
         "teacher": "t1_local",
         "overrides": ("teacher.local_graph.rewire=degree",),
     },
+    # ---- P2：无传播 root-centric neighbor-gene readout ----
+    "p2_real": {"teacher": "p2_readout", "overrides": ()},
+    "p2_root": {
+        "teacher": "p2_readout",
+        "overrides": ("teacher.local_graph.max_neighbors_per_target=0",),
+    },
+    "p2_random_genes": {
+        "teacher": "p2_readout",
+        "overrides": ("teacher.local_graph.neighbor_mode=pseudo",),
+    },
+    "p2_random_graph": {
+        "teacher": "p2_readout",
+        "overrides": ("teacher.local_graph.rewire=degree",),
+    },
+    "p2_expr_shuffle": {
+        "teacher": "p2_readout",
+        "overrides": ("teacher.p2.value_control=cell_shuffle",),
+    },
+    "p2_no_identity": {
+        "teacher": "p2_readout",
+        "overrides": ("teacher.p2.use_gene_embedding=false",),
+    },
+    "p2_mean": {
+        "teacher": "p2_readout",
+        "overrides": ("teacher.p2.pool=mean",),
+    },
+    "p2_no_center": {
+        "teacher": "p2_readout",
+        "overrides": ("teacher.train.center_weight=0.0",),
+    },
 }
 
 
@@ -272,7 +302,7 @@ def _command(
         "train.eval_test=false",
         *spec["overrides"],
     ]
-    if spec["teacher"].startswith("t1"):
+    if spec["teacher"].startswith(("t1", "p2")):
         resolved = _resolve_init_from(init_from, seed)
         if not resolved:
             raise SystemExit(f"{variant} 需要 --init-from P1 run 目录")

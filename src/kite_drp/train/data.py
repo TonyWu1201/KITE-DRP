@@ -136,9 +136,17 @@ def build_pair_tensors(
 class PairDataset(Dataset):
     """把 ``TeacherPairDataset`` 的 index/label 包装成 torch Dataset（返回索引）。"""
 
-    def __init__(self, base: TeacherPairDataset, split: str) -> None:
+    def __init__(
+        self,
+        base: TeacherPairDataset,
+        split: str,
+        *,
+        indices: np.ndarray | None = None,
+    ) -> None:
         self.base = base
-        self.indices = base.indices(split)
+        self.indices = (
+            np.asarray(indices, dtype=np.int64) if indices is not None else base.indices(split)
+        )
         if self.indices.size == 0:
             raise ValueError(f"split={split} 没有样本")
 
@@ -257,6 +265,7 @@ def _local_graph_batch(
     cell_idx: np.ndarray,
     drug_idx: np.ndarray,
     gene_prior: np.ndarray | None = None,
+    value_cell_idx: np.ndarray | None = None,
 ) -> dict[str, torch.Tensor]:
     """把每药局部图展开成 batch 内的扁平节点/边表示。
 
@@ -295,7 +304,10 @@ def _local_graph_batch(
         drug_node_start = node_ptr[drug_idx[node_pair]]
         node_gene = node_gene_all[drug_node_start + node_local]
         node_root = node_root_all[drug_node_start + node_local]
-        node_cell = cell_idx[node_pair]
+        # P2 表达 shuffle 控制：节点基因/拓扑不变，只把表达值换成同 batch
+        # 另一条细胞的同一基因读数。
+        value_cells = cell_idx if value_cell_idx is None else value_cell_idx
+        node_cell = value_cells[node_pair]
         values = np.zeros((total_nodes, 6), dtype=np.float32)
         values[:, 0] = tensors.gene_ge[node_cell, node_gene]  # type: ignore[index]
         values[:, 1] = (
@@ -426,6 +438,8 @@ def collate_pairs(
     dynamic_graphs: Any | None = None,
     ppi_features: Any | None = None,
     netgp_features: Any | None = None,
+    local_value_control: str = "none",
+    value_seed: int = 0,
 ) -> TeacherBatch:
     rows = np.asarray(indices, dtype=np.int64)
     cell_idx = base.cell_idx[rows]
@@ -507,11 +521,18 @@ def collate_pairs(
         batch.target_gene_mask = torch.from_numpy(target_mask)
     if local_graphs is not None:
         arrays = local_graphs.arrays if hasattr(local_graphs, "arrays") else local_graphs
+        value_cell_idx: np.ndarray | None = None
+        if local_value_control == "cell_shuffle":
+            unique, inverse = np.unique(cell_idx, return_inverse=True)
+            if unique.size > 1:
+                rng = np.random.default_rng(int(value_seed))
+                value_cell_idx = unique[rng.permutation(unique.size)][inverse]
         for key, value in _local_graph_batch(
             arrays,
             tensors=tensors,
             cell_idx=cell_idx,
             drug_idx=drug_idx,
+            value_cell_idx=value_cell_idx,
         ).items():
             setattr(batch, key, value)
     if dynamic_graphs is not None:
@@ -595,8 +616,12 @@ def make_loader(
     group_by_drug: bool = False,
     drugs_per_batch: int = 8,
     cells_per_drug: int = 64,
+    local_value_control: str = "none",
+    indices: np.ndarray | None = None,
 ) -> DataLoader:
-    dataset = PairDataset(base, split)
+    dataset = PairDataset(base, split, indices=indices)
+
+    value_rng = np.random.default_rng(int(seed) + 7919)
 
     def _collate(indices: list[int]) -> TeacherBatch:
         return collate_pairs(
@@ -609,6 +634,8 @@ def make_loader(
             dynamic_graphs=dynamic_graphs,
             ppi_features=ppi_features,
             netgp_features=netgp_features,
+            local_value_control=local_value_control,
+            value_seed=int(value_rng.integers(0, 2**31 - 1)),
         )
 
     if group_by_drug:

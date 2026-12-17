@@ -21,6 +21,7 @@ from kite_drp.common.paths import CONFIGS_DIR, REPO_ROOT
 from kite_drp.data.dataset import TeacherPairDataset
 from kite_drp.models.teacher.b0 import BilinearTeacher
 from kite_drp.models.teacher.common import count_parameters
+from kite_drp.models.teacher.p2_readout import P2ReadoutTeacher
 from kite_drp.models.teacher.t0 import T0Teacher
 from kite_drp.models.teacher.t1 import T1Teacher
 from kite_drp.models.teacher.t1_local import T1LocalTeacher, T1MlpHeadTeacher
@@ -84,6 +85,7 @@ def _build_model(
         "t1_graph_only",
         "t1_local",
         "t1_mlp",
+        "p2_readout",
         "t2",
         "t3_dg",
     }:
@@ -204,6 +206,21 @@ def _build_model(
                     edge_scale=float(t3_cfg.get("edge_scale", 1.0)),
                     max_hop=int(t3_cfg.get("max_hop", dynamic_max_hop)),
                 )
+            if name == "p2_readout":
+                p2_cfg = teacher.get("p2", {}) or {}
+                return P2ReadoutTeacher(
+                    backbone,
+                    n_genes=n_target_genes,
+                    hidden=int(p2_cfg.get("hidden", 64)),
+                    readout_hidden=int(p2_cfg.get("readout_hidden", 128)),
+                    dropout=float(p2_cfg.get("dropout", teacher.get("dropout", 0.1))),
+                    residual_shrink=float(p2_cfg.get("residual_shrink", 1.0)),
+                    use_neighbor=bool(p2_cfg.get("use_neighbor", True)),
+                    use_gene_embedding=bool(p2_cfg.get("use_gene_embedding", True)),
+                    gene_emb_dim=int(p2_cfg.get("gene_emb_dim", 16)),
+                    pool=str(p2_cfg.get("pool", "attention")),
+                    freeze_backbone=bool(p2_cfg.get("freeze_backbone", True)),
+                )
             if name in {"t1_local", "t1_mlp"}:
                 local_cfg = teacher.get("local_graph", {}) or {}
                 if name == "t1_mlp":
@@ -245,7 +262,7 @@ def _build_model(
             use_backbone=name != "t1_graph_only",
         )
     raise KeyError(
-        f"本轮只实现 b0/t0/t0_p0/t0_p1/t1/t1_graph_only/t1_local/t1_mlp/t2/t3_dg，"
+        f"本轮只实现 b0/t0/t0_p0/t0_p1/t1/t1_graph_only/t1_local/t1_mlp/p2_readout/t2/t3_dg，"
         f"收到 teacher={name}"
     )
 
@@ -304,7 +321,18 @@ def _run_fold(
     similarity_enabled = (
         bool(config.get("similarity", {}).get("enabled", True))
         and str(config["teacher"].get("name", "t0"))
-        in {"t0", "t0_p0", "t0_p1", "t1", "t1_graph_only", "t1_local", "t1_mlp", "t2", "t3_dg"}
+        in {
+            "t0",
+            "t0_p0",
+            "t0_p1",
+            "t1",
+            "t1_graph_only",
+            "t1_local",
+            "t1_mlp",
+            "p2_readout",
+            "t2",
+            "t3_dg",
+        }
         and bool(config["teacher"].get("use_neighbor", True))
     )
     target_max_tokens = (
@@ -342,6 +370,10 @@ def _run_fold(
         )
 
     teacher_name = str(config["teacher"].get("name", "t0"))
+    p2_cfg = config["teacher"].get("p2", {}) or {}
+    local_value_control = (
+        str(p2_cfg.get("value_control", "none")) if teacher_name == "p2_readout" else "none"
+    )
     graph_bundle: dict[str, Any] | None = None
     graph_arrays: dict[str, Any] | None = None
     local_bundle: Any | None = None
@@ -357,7 +389,7 @@ def _run_fold(
             split_dir=splits,
         )
         graph_arrays = graph_bundle["arrays"]
-    if teacher_name in {"t1_local", "t1_mlp"}:
+    if teacher_name in {"t1_local", "t1_mlp", "p2_readout"}:
         local_bundle = build_local_graphs(
             processed,
             features,
@@ -414,6 +446,24 @@ def _run_fold(
     batch_size = int(train_cfg.get("batch_size", 512))
     rank_weight = float(train_cfg.get("rank_weight", 0.0))
     group_by_drug = bool(train_cfg.get("group_by_drug", False)) or rank_weight > 0.0
+    train_indices: np.ndarray | None = None
+    es_indices: np.ndarray | None = None
+    if teacher_name == "p2_readout":
+        # 按药物留出 early stopping：只用训练折内 10% 药物选 epoch，
+        # 验证折药物完全留出，与 P0/P1 探针口径一致。
+        frac = float(p2_cfg.get("es_holdout_fraction", 0.0))
+        if frac > 0:
+            train_rows = base.indices("train")
+            drugs_train = base.drug_idx[train_rows]
+            unique_drugs = np.unique(drugs_train)
+            if unique_drugs.size >= 3:
+                rng = np.random.default_rng(int(fold_seed) + 17)
+                n_hold = max(1, int(round(frac * unique_drugs.size)))
+                n_hold = min(n_hold, unique_drugs.size - 1)
+                hold = rng.choice(unique_drugs, size=n_hold, replace=False)
+                hold_mask = np.isin(drugs_train, hold)
+                train_indices = train_rows[~hold_mask]
+                es_indices = train_rows[hold_mask]
     train_loader = make_loader(
         base,
         tensors,
@@ -430,6 +480,8 @@ def _run_fold(
         group_by_drug=group_by_drug,
         drugs_per_batch=int(train_cfg.get("drugs_per_batch", 8)),
         cells_per_drug=int(train_cfg.get("cells_per_drug", 64)),
+        local_value_control=local_value_control,
+        indices=train_indices,
     )
     val_loader = make_loader(
         base,
@@ -443,6 +495,26 @@ def _run_fold(
         dynamic_graphs=(dynamic_bundle.arrays if dynamic_bundle is not None else None),
         ppi_features=ppi_bundle,
         netgp_features=netgp_bundle,
+        local_value_control=local_value_control,
+    )
+    es_loader = (
+        make_loader(
+            base,
+            tensors,
+            drugs,
+            split="train",
+            batch_size=batch_size,
+            shuffle=False,
+            use_gin=use_gin,
+            local_graphs=(local_bundle.arrays if local_bundle is not None else None),
+            dynamic_graphs=(dynamic_bundle.arrays if dynamic_bundle is not None else None),
+            ppi_features=ppi_bundle,
+            netgp_features=netgp_bundle,
+            local_value_control=local_value_control,
+            indices=es_indices,
+        )
+        if es_indices is not None
+        else None
     )
     test_loader = (
         make_loader(
@@ -457,6 +529,7 @@ def _run_fold(
             dynamic_graphs=(dynamic_bundle.arrays if dynamic_bundle is not None else None),
             ppi_features=ppi_bundle,
             netgp_features=netgp_bundle,
+            local_value_control=local_value_control,
         )
         if bool(train_cfg.get("eval_test", False))
         else None
@@ -507,7 +580,7 @@ def _run_fold(
                 "params": params,
                 "params_total": params_total,
                 "params_target": target,
-                "train_pairs": int(base.indices("train").size),
+                "train_pairs": int(len(train_loader.dataset)),
                 "val_pairs": int(base.indices("val").size),
             },
             ensure_ascii=False,
@@ -525,7 +598,7 @@ def _run_fold(
         model.set_local_graph(  # type: ignore[attr-defined]
             local_graph_tensors(local_bundle, device=device)
         )
-    if teacher_name in {"t1", "t1_graph_only", "t1_local", "t1_mlp", "t2", "t3_dg"}:
+    if teacher_name in {"t1", "t1_graph_only", "t1_local", "t1_mlp", "p2_readout", "t2", "t3_dg"}:
         init_from = config["teacher"].get("init_from")
         if not init_from:
             raise ValueError(f"{teacher_name} 需要 teacher.init_from 指向同折 P1 checkpoint")
@@ -551,11 +624,13 @@ def _run_fold(
         run_dir=fold_dir,
         base=base,
         fold=fold,
+        es_loader=es_loader,
+        es_base=base,
     )
     result["params"] = params
     result["params_total"] = params_total
     result["similarity"] = similarity_meta
-    result["train_pairs"] = int(base.indices("train").size)
+    result["train_pairs"] = int(len(train_loader.dataset))
     result["val_pairs"] = int(base.indices("val").size)
     if test_loader is not None:
         test_metrics, test_frame = evaluate(model, test_loader, device=device, base=base)
