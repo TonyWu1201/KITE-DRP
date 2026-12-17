@@ -29,6 +29,8 @@ from kite_drp.v2.metrics import evaluate_predictions
 from kite_drp.v2.models.sentinel import (
     ConcreteTopKSelector,
     aggregate_seed_panels,
+    attribution_scores_multi_subsample,
+    greedy_diverse_topk,
     select_hvg_panel,
     select_prior_panel,
     select_random_panel,
@@ -632,5 +634,72 @@ def select_sentinel_panels_for_fold(
                 str(int(i)): float(agg["selection_frequency"][int(i)]) for i in indices.tolist()
             },
             "runs": per_seed_runs,
+        }
+    return {"fold_name": fold.fold_name, "panels": out_by_k}
+
+
+def select_attribution_panels_for_fold(
+    *,
+    fold: FoldSplit,
+    cache: OFFFoldCache,
+    bundle: V2DatasetBundle,
+    k_values: tuple[int, ...],
+    ridge_lambda_factor: float = 10.0,
+    n_subsamples: int = 5,
+    subsample_fraction: float = 0.8,
+    seed: int = 42,
+    max_abs_corr: float = 0.9,
+    diversity: bool = True,
+) -> dict[str, Any]:
+    """R4 backup selection: distillation-guided dual-ridge attribution, strictly fold-internal.
+
+    A wide multi-output ridge is fitted from fold-standardized full GE to dense OOF teacher
+    profiles across source-group subsamples; genes are ranked by coefficient L2 norm and a
+    greedy correlation filter removes redundant co-expressed picks. This avoids the high
+    variance observed with direct Concrete/Gumbel gates on 375-cell outer folds.
+    """
+    n_genes = len(bundle.ge_genes)
+    blocks = build_fold_block_inputs(bundle, cache.train_idx, rna_gene_indices=np.arange(n_genes))
+    rna_slice = blocks.slices["rna"]
+    ge_z = blocks.x[cache.train_idx, rna_slice].astype(np.float64)
+    teacher = cache.oof_pred_super.astype(np.float64)
+    groups = np.asarray(bundle.cell_source_groups, dtype=object)[cache.train_idx]
+    out_by_k: dict[str, Any] = {}
+    for k in k_values:
+        k = int(k)
+        scores, mean_jaccard, min_jaccard, frequency = attribution_scores_multi_subsample(
+            ge_z,
+            teacher,
+            groups=groups,
+            ridge_lambda_factor=ridge_lambda_factor,
+            n_subsamples=n_subsamples,
+            subsample_fraction=subsample_fraction,
+            seed=seed + k,
+            topk_for_stability=k,
+        )
+        if diversity:
+            indices = greedy_diverse_topk(
+                scores, ge_z, k, max_abs_corr=max_abs_corr, candidate_multiplier=12
+            )
+        else:
+            indices = np.sort(np.argsort(-scores, kind="mergesort")[:k].astype(np.int64))
+        out_by_k[str(k)] = {
+            "indices": [int(i) for i in indices.tolist()],
+            "genes": [bundle.ge_genes[int(i)] for i in indices.tolist()],
+            "seed_mean_jaccard": float(mean_jaccard),
+            "seed_min_jaccard": float(min_jaccard),
+            "selection_frequency": {
+                str(int(i)): float(frequency[int(i)]) for i in indices.tolist()
+            },
+            "runs": [
+                {
+                    "method": "attribution_ridge",
+                    "ridge_lambda_factor": float(ridge_lambda_factor),
+                    "n_subsamples": int(n_subsamples),
+                    "subsample_fraction": float(subsample_fraction),
+                    "diversity": bool(diversity),
+                    "max_abs_corr": float(max_abs_corr),
+                }
+            ],
         }
     return {"fold_name": fold.fold_name, "panels": out_by_k}

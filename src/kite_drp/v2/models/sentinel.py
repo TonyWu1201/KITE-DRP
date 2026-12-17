@@ -153,6 +153,125 @@ def select_random_panel(n_genes: int, k: int, *, seed: int) -> np.ndarray:
     return np.sort(rng.choice(n_genes, size=k, replace=False).astype(np.int64))
 
 
+def attribution_scores_multi_subsample(
+    ge_z: np.ndarray,
+    teacher_targets: np.ndarray,
+    *,
+    groups: np.ndarray | list[str] | None = None,
+    ridge_lambda_factor: float = 10.0,
+    n_subsamples: int = 5,
+    subsample_fraction: float = 0.8,
+    seed: int = 0,
+    topk_for_stability: int | None = None,
+) -> tuple[np.ndarray, float, float, np.ndarray]:
+    """Teacher-guided dual-ridge gene attribution averaged over group subsamples.
+
+    ``ge_z`` is (n_train, n_genes) fold-standardized expression and ``teacher_targets``
+    is the dense (n_train, n_drugs) OOF teacher matrix. Each subsample solves a dual
+    ridge from all genes to per-drug standardized teacher profiles; gene importance is
+    the L2 norm of its multi-output coefficient vector. Returns mean scores plus the
+    pairwise top-K Jaccard stability across subsamples.
+    """
+    Z = np.asarray(ge_z, dtype=np.float64)
+    T = np.asarray(teacher_targets, dtype=np.float64)
+    if Z.ndim != 2 or T.ndim != 2 or Z.shape[0] != T.shape[0]:
+        raise ValueError("ge_z and teacher_targets must be 2D with equal row count")
+    if ridge_lambda_factor <= 0 or n_subsamples < 1 or not 0.2 <= subsample_fraction <= 1.0:
+        raise ValueError("Invalid attribution hyperparameters")
+    n, n_genes = Z.shape
+    rng = np.random.default_rng(seed)
+    group_arr = None if groups is None else np.asarray(groups, dtype=object)
+    score_accum = np.zeros(n_genes, dtype=np.float64)
+    panels: list[np.ndarray] = []
+    for _ in range(n_subsamples):
+        if group_arr is not None:
+            unique = np.unique(group_arr)
+            n_keep = max(2, int(round(len(unique) * subsample_fraction)))
+            kept = rng.choice(unique, size=min(n_keep, len(unique)), replace=False)
+            rows = np.flatnonzero(np.isin(group_arr, kept))
+        else:
+            rows = rng.choice(n, size=max(2, int(round(n * subsample_fraction))), replace=False)
+        z_sub = Z[rows]
+        t_sub = T[rows]
+        mean = t_sub.mean(axis=0, keepdims=True)
+        std = t_sub.std(axis=0, keepdims=True)
+        good = std > 1e-6
+        if not bool(good.any()):
+            continue
+        t_z = np.zeros_like(t_sub)
+        t_z[:, good.ravel()] = (t_sub[:, good.ravel()] - mean[:, good.ravel()]) / std[
+            :, good.ravel()
+        ]
+        n_sub = len(rows)
+        gram = z_sub @ z_sub.T
+        lam = float(ridge_lambda_factor) * float(n_sub)
+        try:
+            dual = np.linalg.solve(gram + lam * np.eye(n_sub), t_z)
+        except np.linalg.LinAlgError:
+            dual = np.linalg.lstsq(gram + lam * np.eye(n_sub), t_z, rcond=None)[0]
+        coef = z_sub.T @ dual  # (n_genes, n_drugs)
+        score = np.sqrt(np.mean(coef * coef, axis=1))
+        score_accum += score
+        if topk_for_stability is not None and 1 <= topk_for_stability <= n_genes:
+            panels.append(np.argsort(-score, kind="mergesort")[:topk_for_stability])
+    scores = score_accum / float(max(1, n_subsamples))
+    stability = (
+        panel_stability_metrics(panels)
+        if panels
+        else {"mean_jaccard": float("nan"), "min_jaccard": float("nan")}
+    )
+    frequency = np.zeros(n_genes, dtype=np.float64)
+    if panels:
+        for panel in panels:
+            frequency[panel] += 1.0
+        frequency /= float(len(panels))
+    return scores, stability["mean_jaccard"], stability["min_jaccard"], frequency
+
+
+def greedy_diverse_topk(
+    scores: np.ndarray,
+    ge_z: np.ndarray,
+    k: int,
+    *,
+    max_abs_corr: float = 0.9,
+    candidate_multiplier: int = 12,
+) -> np.ndarray:
+    """Select K genes by score, greedily skipping genes highly correlated with picks."""
+    scores = np.asarray(scores, dtype=np.float64)
+    Z = np.asarray(ge_z, dtype=np.float64)
+    n_genes = len(scores)
+    if Z.ndim != 2 or Z.shape[1] != n_genes:
+        raise ValueError("ge_z columns must match scores")
+    if not 1 <= k <= n_genes:
+        raise ValueError("k out of range")
+    order = np.argsort(-scores, kind="mergesort")
+    candidate_count = min(n_genes, max(int(candidate_multiplier) * k, 512))
+    candidates = order[:candidate_count]
+    # Standardize columns on the fitting rows for correlation pruning.
+    norms = np.linalg.norm(Z, axis=0)
+    safe = np.where(norms > 1e-8, norms, 1.0)
+    Z_norm = Z / safe[None, :]
+    selected: list[int] = []
+    for gene in candidates.tolist():
+        if not selected:
+            selected.append(gene)
+            continue
+        corr = np.abs(Z_norm[:, gene] @ Z_norm[:, selected])
+        if float(corr.max()) <= max_abs_corr:
+            selected.append(gene)
+        if len(selected) == k:
+            break
+    if len(selected) < k:
+        chosen = set(selected)
+        for gene in order.tolist():
+            if gene not in chosen:
+                selected.append(gene)
+                chosen.add(gene)
+            if len(selected) == k:
+                break
+    return np.sort(np.asarray(selected, dtype=np.int64))
+
+
 def select_prior_panel(
     prior_indices: Iterable[int],
     n_genes: int,

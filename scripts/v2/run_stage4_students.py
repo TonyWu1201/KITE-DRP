@@ -27,6 +27,7 @@ from kite_drp.v2.distill.runner import (
     prepare_blocks_for_variant,
     reference_panel_indices,
     resolve_panel_indices,
+    select_attribution_panels_for_fold,
     select_sentinel_panels_for_fold,
     train_and_evaluate_fold,
 )
@@ -70,17 +71,25 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--panel-source", default="sentinel")
     parser.add_argument("--panel-file", type=Path, help="Default: <out-dir>/sentinel_panels.json")
     parser.add_argument("--k-values", nargs="+", type=int, default=[32, 64, 128, 256])
+    parser.add_argument(
+        "--selector-method", default="attribution", choices=["attribution", "concrete"]
+    )
     parser.add_argument("--selector-tier", default="lite", choices=["lite", "standard"])
     parser.add_argument("--selector-seeds", type=int, default=2)
     parser.add_argument("--selector-temperature", type=float, default=1.0)
-    parser.add_argument("--epochs", type=int, default=80)
-    parser.add_argument("--selector-epochs", type=int, default=50)
+    parser.add_argument("--attribution-subsamples", type=int, default=5)
+    parser.add_argument("--attribution-lambda-factor", type=float, default=10.0)
+    parser.add_argument("--max-gene-corr", type=float, default=0.9)
+    parser.add_argument("--no-diversity", action="store_true")
+    parser.add_argument("--epochs", type=int, default=160)
+    parser.add_argument("--selector-epochs", type=int, default=40)
     parser.add_argument("--batch-size", type=int, default=64)
-    parser.add_argument("--patience", type=int, default=16)
-    parser.add_argument("--selector-patience", type=int, default=12)
-    parser.add_argument("--eval-every", type=int, default=2)
+    parser.add_argument("--selector-batch-size", type=int, default=128)
+    parser.add_argument("--patience", type=int, default=24)
+    parser.add_argument("--selector-patience", type=int, default=10)
+    parser.add_argument("--eval-every", type=int, default=3)
     parser.add_argument("--lr", type=float, default=1.5e-3)
-    parser.add_argument("--weight-decay", type=float, default=1e-4)
+    parser.add_argument("--weight-decay", type=float, default=0.02)
     parser.add_argument("--warmup-epochs", type=int, default=5)
     parser.add_argument("--ramp-epochs", type=int, default=10)
     parser.add_argument("--cal-fraction", type=float, default=0.15)
@@ -97,9 +106,20 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 def _resolve_splits_dir(arg: Path | None) -> Path:
     if arg is not None:
         return arg
-    if (Path("data/splits") / "p1_lco_s0.json").is_file():
+
+    def real_split(path: Path) -> bool:
+        if not path.is_file() or path.stat().st_size <= 1024:
+            return False
+        with path.open("rb") as stream:
+            return stream.read(1) == b"{"
+
+    if real_split(Path("data/splits") / "p1_lco_s0.json"):
         return Path("data/splits")
-    return Path("configs/v2/stage2_meta")
+    if real_split(Path("configs/v2/stage2_meta") / "p1_lco_s0.json"):
+        return Path("configs/v2/stage2_meta")
+    raise FileNotFoundError(
+        "No materialized Stage 2 split JSON found (LFS pointers are not enough)"
+    )
 
 
 def _select_folds(args: argparse.Namespace, bundle: Any) -> list[FoldSplit]:
@@ -143,7 +163,7 @@ def _loss_config(args: argparse.Namespace) -> DistillLossConfig:
 def _train_config(args: argparse.Namespace, *, selector: bool = False) -> TrainConfig:
     return TrainConfig(
         epochs=args.selector_epochs if selector else args.epochs,
-        batch_size=args.batch_size,
+        batch_size=args.selector_batch_size if selector else args.batch_size,
         patience=args.selector_patience if selector else args.patience,
         eval_every=args.eval_every,
         lr=args.lr,
@@ -192,9 +212,14 @@ def _run_sentinel(args: argparse.Namespace) -> None:
     panel_payload: Summary = {
         "schema": "kite_stage4_sentinel_v1",
         "k_values": list(args.k_values),
+        "selector_method": args.selector_method,
         "selector_tier": args.selector_tier,
         "selector_seeds": args.selector_seeds,
         "selector_temperature": args.selector_temperature,
+        "attribution_subsamples": args.attribution_subsamples,
+        "attribution_lambda_factor": args.attribution_lambda_factor,
+        "max_gene_corr": args.max_gene_corr,
+        "diversity": not args.no_diversity,
         "folds": dict(folds_payload),
     }
     train_cfg = _train_config(args, selector=True)
@@ -212,19 +237,32 @@ def _run_sentinel(args: argparse.Namespace) -> None:
             bundle,
             expected_sha256=hashes.get(fold.fold_name),
         )
-        result = select_sentinel_panels_for_fold(
-            fold=fold,
-            cache=cache,
-            bundle=bundle,
-            k_values=tuple(args.k_values),
-            selector_tier=args.selector_tier,
-            train_config=train_cfg,
-            loss_config=loss_cfg,
-            selector_seeds=args.selector_seeds,
-            selector_temperature=args.selector_temperature,
-            gene_groups=gene_groups,
-            cal_fraction=args.cal_fraction,
-        )
+        if args.selector_method == "attribution":
+            result = select_attribution_panels_for_fold(
+                fold=fold,
+                cache=cache,
+                bundle=bundle,
+                k_values=tuple(args.k_values),
+                ridge_lambda_factor=args.attribution_lambda_factor,
+                n_subsamples=args.attribution_subsamples,
+                seed=args.seed,
+                max_abs_corr=args.max_gene_corr,
+                diversity=not args.no_diversity,
+            )
+        else:
+            result = select_sentinel_panels_for_fold(
+                fold=fold,
+                cache=cache,
+                bundle=bundle,
+                k_values=tuple(args.k_values),
+                selector_tier=args.selector_tier,
+                train_config=train_cfg,
+                loss_config=loss_cfg,
+                selector_seeds=args.selector_seeds,
+                selector_temperature=args.selector_temperature,
+                gene_groups=gene_groups,
+                cal_fraction=args.cal_fraction,
+            )
         panel_payload["folds"][fold.fold_name] = result["panels"]
         _write_json_atomic(panel_path, panel_payload)
         elapsed = perf_counter() - t0

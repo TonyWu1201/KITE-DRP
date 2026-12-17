@@ -31,11 +31,19 @@ variants:
     - S3_AnyModal_128_Lite
 sentinel:
   k_values: [32, 64, 128, 256]
-  selector_tier: lite
-  selector_seeds: 2
-  selector_temperature: 1.0
-  epochs: 50
-  patience: 12
+  # R4 backup selected after direct Concrete/Gumbel gates showed seed Jaccard=0 on real folds.
+  method: attribution
+  attribution_subsamples: 5
+  attribution_lambda_factor: 10.0
+  max_gene_corr: 0.9
+  diversity: true
+  concrete_fallback:
+    selector_tier: lite
+    selector_seeds: 2
+    selector_temperature: 1.0
+    epochs: 40
+    batch_size: 128
+    patience: 10
 distill_loss:
   huber_delta: 0.1
   nll_weight: 0.05
@@ -48,12 +56,12 @@ distill_loss:
   rank_temperature: 0.5
   teacher_std_floor: 0.02
 training:
-  epochs: 80
+  epochs: 160
   batch_size: 64
-  patience: 16
-  eval_every: 2
+  patience: 24
+  eval_every: 3
   lr: 0.0015
-  weight_decay: 0.0001
+  weight_decay: 0.02
   warmup_epochs: 5
   ramp_epochs: 10
   cal_fraction: 0.15

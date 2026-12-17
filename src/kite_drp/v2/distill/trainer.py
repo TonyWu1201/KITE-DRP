@@ -249,6 +249,9 @@ def train_student_fold(
     np_rng = np.random.default_rng(train_config.seed + 17)
 
     model = StudentNet(student_config, rna_gate=rna_gate)
+    with torch.no_grad():
+        # Fold-safe drug-mean baseline: an unsupervised train statistic, not privileged info.
+        model.drug_bias.copy_(torch.as_tensor(drug_ref_mean, dtype=torch.float32))
     if init_teacher_lookup is not None:
         model.init_drug_bank_from_teacher(torch.as_tensor(init_teacher_lookup))
     model.to(device)
