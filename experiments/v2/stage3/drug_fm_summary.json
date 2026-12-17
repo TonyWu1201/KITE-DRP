@@ -1,0 +1,12 @@
+{
+  "path": "/content/drive/MyDrive/KITE-DRP-v2/stage3_cache/fm/drug_fm_embeddings.npz",
+  "sha256": "cec514fc5743c331b6c5174f65afe9f49bbc340da920c5d37008dac91b0c184d",
+  "input_sha256": "f64c48768f50b6005ac4188059d892eb4104457f652c35697562dc19792d6552",
+  "backend": "DeepChem/ChemBERTa-77M-MTR",
+  "fallback_reason": null,
+  "n_drugs": 286,
+  "n_smiles": 286,
+  "smiles_dim": 384,
+  "n_target_svd": 64,
+  "fused_dim": 2496
+}

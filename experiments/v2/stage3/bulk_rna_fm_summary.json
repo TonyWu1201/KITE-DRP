@@ -1,0 +1,33 @@
+{
+  "path": "/content/drive/MyDrive/KITE-DRP-v2/stage3_cache/fm/bulk_rna_cell_embs.npz",
+  "sha256": "e8e0cda514b64b5d853d3bd88d1d124f1cec208d8ba93f1df207a90d616146e4",
+  "checkpoint_sha256": "5458fea055060eb4a50fff5b0f42a8be0c073450886c9301378fe077cfd6c14c",
+  "cohorts": {
+    "gdsc2": 715,
+    "external": 229,
+    "tcga": 3790,
+    "ispy2": 987
+  },
+  "config": {
+    "in_dim": 15905,
+    "latent_dim": 256,
+    "n_hallmark": 67
+  },
+  "best_epoch": 117,
+  "best_val_mse": 0.0199087435329986,
+  "tcga_sha256": "e6c168a78db3a39a5d5e215a8e6ee390790370fc5c3bd3e622128846c4213369",
+  "hallmark_sha256": "292b8f32a2bc6d41cf504c666f557239f624ca8a3c460747c9d71704494a5078",
+  "provenance": {
+    "training": {
+      "tcga": "e6c168a78db3a39a5d5e215a8e6ee390790370fc5c3bd3e622128846c4213369",
+      "hallmark": "292b8f32a2bc6d41cf504c666f557239f624ca8a3c460747c9d71704494a5078",
+      "epochs": 120,
+      "batch_size": 256,
+      "latent_dim": 256
+    },
+    "gdsc2": "8fbc39dbe9512b303202f820ce9bcadc3a0da84fce7939d52233383ca5adf04a",
+    "external": "e534cdf1996ebfb37c1bf8f478b008f3eb453f5e2da29603e5d6b6624e9a6b79",
+    "tcga": "be8a0b3732a0e257e8f22a71e193502787d542a6297f1ee42fd188fa7e909057",
+    "ispy2": "2590dd216397aa9397294181ff31e2777cad46a61694c253b150acd5ca0f86d8"
+  }
+}

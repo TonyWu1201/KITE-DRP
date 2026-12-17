@@ -1,0 +1,33 @@
+{
+  "winner": "t_priv_full",
+  "r3_fallback_triggered": false,
+  "rationale": "Full SCC 0.355422 meets R3 threshold 0.352422. Retained the full mode for CRISPR supervision when available.",
+  "max_neg_transfer": 0.003,
+  "ablation_results": {
+    "t_fm": {
+      "super_scc": 0.3549555663706961,
+      "super_centered_ndcg5": 0.6842044140752566,
+      "neural_scc": 0.30856209952717784,
+      "neural_centered_ndcg5": 0.6209586223620234
+    },
+    "t_priv_cross": {
+      "super_scc": 0.35531120161910623,
+      "super_centered_ndcg5": 0.6841852530754046,
+      "neural_scc": 0.308060130903286,
+      "neural_centered_ndcg5": 0.6209559275916016
+    },
+    "t_priv_full": {
+      "super_scc": 0.3554222468483347,
+      "super_centered_ndcg5": 0.6837890580356064,
+      "neural_scc": 0.30936928413688586,
+      "neural_centered_ndcg5": 0.6197623381081492
+    }
+  },
+  "selection_split": "val",
+  "available_inputs": {
+    "hallmark": true,
+    "crispr": true,
+    "ctrpv2": true,
+    "prism": true
+  }
+}

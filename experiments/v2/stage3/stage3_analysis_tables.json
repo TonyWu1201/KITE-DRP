@@ -1,0 +1,4256 @@
+{
+  "methods": {
+    "definition": "Stage 2 centered_ndcg5 uses drug_ref_mean and drug_ref_std (z-score). Stage 3 subtracts drug_ref_mean only. No cross-stage centered or hit tests.",
+    "tests": "Super minus comparator. Lower RMSE wins. Paired percentile bootstrap (5000 draws, seed 0), two-sided Wilcoxon, BH per protocol, metric and comparator stage. Missing pairs allow mean gaps only. Repeated CV folds overlap.",
+    "gate": "SCC gain with q < 0.05 vs Ridge, both legacy models and each pillar. Complementarity is descriptive. Stage 1 has no fold pairs. Calibration has no cutoff."
+  },
+  "gate_g2_audit": {
+    "G2-3": {
+      "p1_lco": {
+        "wins_vs_fold_best": 15,
+        "n": 15,
+        "mean_gain_vs_fold_best": 0.0085584785376181,
+        "mean_weights": {
+          "T_Tab_MultiViewRidge": 0.5690336063088054,
+          "T_Tab_PerDrugLGBM": 0.34684318007036485,
+          "T_Tab_PerDrugElasticNet": 0.019103581601326743,
+          "T_Neural_t_priv_full": 0.0650196320195029
+        },
+        "beats_each_pillar_on_average": true
+      },
+      "p4_lto": {
+        "wins_vs_fold_best": 5,
+        "n": 9,
+        "mean_gain_vs_fold_best": 0.0006096514498265322,
+        "mean_weights": {
+          "T_Tab_MultiViewRidge": 0.5586431869901317,
+          "T_Tab_PerDrugLGBM": 0.33806197251705117,
+          "T_Tab_PerDrugElasticNet": 0.022836875127370836,
+          "T_Neural_t_priv_full": 0.0804579653654463
+        },
+        "beats_each_pillar_on_average": true
+      }
+    },
+    "G2-1": {
+      "protocol": "p1_lco",
+      "vs_ridge": {
+        "n": 15,
+        "mean_diff": 0.028974944271241816,
+        "ci95_low": 0.024303609549847557,
+        "ci95_high": 0.0336941838043643,
+        "wins": 15,
+        "win_rate": 1.0,
+        "wilcoxon_p": 6.103515625e-05,
+        "bh_fdr_q": 6.103515625e-05
+      },
+      "best_mean_pillar": "T_Tab_MultiViewRidge",
+      "vs_best": {
+        "n": 15,
+        "mean_diff": 0.008675000979005342,
+        "ci95_low": 0.00639606542313532,
+        "ci95_high": 0.010976272402230564,
+        "wins": 15,
+        "win_rate": 1.0,
+        "wilcoxon_p": 6.103515625e-05,
+        "bh_fdr_q": 6.103515625e-05
+      },
+      "significant_gain": true,
+      "stage1_descriptive": {
+        "split": "data/splits/p1_lco_s0.json",
+        "probe_scc": 0.3590993048118395,
+        "super_s0_scc": 0.3543338616985876,
+        "gain": -0.004765443113251888
+      }
+    },
+    "G2-2": {
+      "protocol": "p4_lto",
+      "vs_ridge": {
+        "n": 9,
+        "mean_diff": 0.02364881985306521,
+        "ci95_low": 0.016118871740994172,
+        "ci95_high": 0.032263597848044154,
+        "wins": 9,
+        "win_rate": 1.0,
+        "wilcoxon_p": 0.00390625,
+        "bh_fdr_q": 0.00439453125
+      },
+      "best_mean_pillar": "T_Tab_MultiViewRidge",
+      "vs_best": {
+        "n": 9,
+        "mean_diff": 0.004397378389340448,
+        "ci95_low": -0.0006443070586981366,
+        "ci95_high": 0.010260669455889646,
+        "wins": 6,
+        "win_rate": 0.6666666666666666,
+        "wilcoxon_p": 0.25,
+        "bh_fdr_q": 0.25
+      },
+      "significant_gain": false
+    },
+    "G2-4": {
+      "passed_folds": 24,
+      "total": 24,
+      "leakage_passed": true,
+      "calibration": {
+        "p1_lco": {
+          "err_unc_spearman": 0.293897841332469,
+          "picp_90": 0.9656064777219525,
+          "gaussian_nll": -0.9956917915275167
+        },
+        "p4_lto": {
+          "err_unc_spearman": 0.3069994284240293,
+          "picp_90": 0.964313840666224,
+          "gaussian_nll": -1.0047927826069933
+        }
+      }
+    }
+  },
+  "paired_fold_tests": {
+    "p1_lco": {
+      "per_drug_scc": {
+        "Ridge_FullGE": {
+          "n": 15,
+          "mean_diff": 0.028974944271241816,
+          "ci95_low": 0.024303609549847557,
+          "ci95_high": 0.0336941838043643,
+          "wins": 15,
+          "win_rate": 1.0,
+          "wilcoxon_p": 6.103515625e-05,
+          "bh_fdr_q": 6.103515625e-05
+        },
+        "S2_L1000_978__Ridge": {
+          "n": 15,
+          "mean_diff": 0.05246418399714704,
+          "ci95_low": 0.045737675278023596,
+          "ci95_high": 0.05881661614454653,
+          "wins": 15,
+          "win_rate": 1.0,
+          "wilcoxon_p": 6.103515625e-05,
+          "bh_fdr_q": 6.103515625e-05
+        },
+        "ElasticNet_TopGenes": {
+          "n": 15,
+          "mean_diff": 0.06485789916435522,
+          "ci95_low": 0.05961625690098369,
+          "ci95_high": 0.06946855538008057,
+          "wins": 15,
+          "win_rate": 1.0,
+          "wilcoxon_p": 6.103515625e-05,
+          "bh_fdr_q": 6.103515625e-05
+        },
+        "LightGBM_FullOmics": {
+          "n": 15,
+          "mean_diff": 0.12382875271796365,
+          "ci95_low": 0.11375171650451765,
+          "ci95_high": 0.1339665998202509,
+          "wins": 15,
+          "win_rate": 1.0,
+          "wilcoxon_p": 6.103515625e-05,
+          "bh_fdr_q": 6.103515625e-05
+        },
+        "Naive_LineageDrugMean": {
+          "n": 15,
+          "mean_diff": 0.10611759479500048,
+          "ci95_low": 0.09672170811467196,
+          "ci95_high": 0.11472650463686303,
+          "wins": 15,
+          "win_rate": 1.0,
+          "wilcoxon_p": 6.103515625e-05,
+          "bh_fdr_q": 6.103515625e-05
+        },
+        "S0_DNA_Only__MLP_Scratch": {
+          "n": 15,
+          "mean_diff": 0.1997688343798487,
+          "ci95_low": 0.19272818264467723,
+          "ci95_high": 0.2073193949805422,
+          "wins": 15,
+          "win_rate": 1.0,
+          "wilcoxon_p": 6.103515625e-05,
+          "bh_fdr_q": 6.103515625e-05
+        },
+        "S1_RNA_128_HVG__MLP_Scratch": {
+          "n": 15,
+          "mean_diff": 0.14550715938408823,
+          "ci95_low": 0.13924803187251472,
+          "ci95_high": 0.15239407387369144,
+          "wins": 15,
+          "win_rate": 1.0,
+          "wilcoxon_p": 6.103515625e-05,
+          "bh_fdr_q": 6.103515625e-05
+        },
+        "Legacy_B0_Bilinear": {
+          "n": 15,
+          "mean_diff": 0.20381088672265732,
+          "ci95_low": 0.19483091992993617,
+          "ci95_high": 0.21314317332298036,
+          "wins": 15,
+          "win_rate": 1.0,
+          "wilcoxon_p": 6.103515625e-05,
+          "bh_fdr_q": 6.103515625e-05
+        },
+        "Legacy_T0_Multimodal": {
+          "n": 15,
+          "mean_diff": 0.25857075688307246,
+          "ci95_low": 0.24388832580633596,
+          "ci95_high": 0.27515230880417596,
+          "wins": 15,
+          "win_rate": 1.0,
+          "wilcoxon_p": 6.103515625e-05,
+          "bh_fdr_q": 6.103515625e-05
+        },
+        "T_Tab_MultiViewRidge": {
+          "n": 15,
+          "mean_diff": 0.008675000979005342,
+          "ci95_low": 0.00639606542313532,
+          "ci95_high": 0.010976272402230564,
+          "wins": 15,
+          "win_rate": 1.0,
+          "wilcoxon_p": 6.103515625e-05,
+          "bh_fdr_q": 6.103515625e-05
+        },
+        "T_Tab_PerDrugLGBM": {
+          "n": 15,
+          "mean_diff": 0.023537394033877713,
+          "ci95_low": 0.020198767572073166,
+          "ci95_high": 0.026933555993264233,
+          "wins": 15,
+          "win_rate": 1.0,
+          "wilcoxon_p": 6.103515625e-05,
+          "bh_fdr_q": 6.103515625e-05
+        },
+        "T_Tab_PerDrugElasticNet": {
+          "n": 15,
+          "mean_diff": 0.13198411908280502,
+          "ci95_low": 0.12763209040191653,
+          "ci95_high": 0.13654994251587188,
+          "wins": 15,
+          "win_rate": 1.0,
+          "wilcoxon_p": 6.103515625e-05,
+          "bh_fdr_q": 6.103515625e-05
+        },
+        "T_Neural_t_priv_full": {
+          "n": 15,
+          "mean_diff": 0.04870192317157351,
+          "ci95_low": 0.042233816710868406,
+          "ci95_high": 0.05521242307418849,
+          "wins": 15,
+          "win_rate": 1.0,
+          "wilcoxon_p": 6.103515625e-05,
+          "bh_fdr_q": 6.103515625e-05
+        }
+      },
+      "per_drug_pcc": {
+        "Ridge_FullGE": {
+          "status": "missing_stage2_per_fold",
+          "mean_diff": 0.029154728029773758
+        },
+        "S2_L1000_978__Ridge": {
+          "status": "missing_stage2_per_fold",
+          "mean_diff": 0.047345930135865966
+        },
+        "ElasticNet_TopGenes": {
+          "status": "missing_stage2_per_fold",
+          "mean_diff": 0.053561055096513654
+        },
+        "LightGBM_FullOmics": {
+          "status": "missing_stage2_per_fold",
+          "mean_diff": 0.10967141580448653
+        },
+        "Naive_LineageDrugMean": {
+          "status": "missing_stage2_per_fold",
+          "mean_diff": 0.09184272612697464
+        },
+        "S0_DNA_Only__MLP_Scratch": {
+          "status": "missing_stage2_per_fold",
+          "mean_diff": 0.19593379835400437
+        },
+        "S1_RNA_128_HVG__MLP_Scratch": {
+          "status": "missing_stage2_per_fold",
+          "mean_diff": 0.13745642995762314
+        },
+        "Legacy_B0_Bilinear": {
+          "status": "missing_stage2_per_fold",
+          "mean_diff": 0.18802170870251367
+        },
+        "Legacy_T0_Multimodal": {
+          "status": "missing_stage2_per_fold",
+          "mean_diff": 0.23623918348842207
+        },
+        "T_Tab_MultiViewRidge": {
+          "n": 15,
+          "mean_diff": 0.008557539034169918,
+          "ci95_low": 0.007063696260042478,
+          "ci95_high": 0.009944306698495846,
+          "wins": 15,
+          "win_rate": 1.0,
+          "wilcoxon_p": 6.103515625e-05,
+          "bh_fdr_q": 6.103515625e-05
+        },
+        "T_Tab_PerDrugLGBM": {
+          "n": 15,
+          "mean_diff": 0.023022538915665948,
+          "ci95_low": 0.02090775141053809,
+          "ci95_high": 0.02499222514493087,
+          "wins": 15,
+          "win_rate": 1.0,
+          "wilcoxon_p": 6.103515625e-05,
+          "bh_fdr_q": 6.103515625e-05
+        },
+        "T_Tab_PerDrugElasticNet": {
+          "n": 15,
+          "mean_diff": 0.13560582604861643,
+          "ci95_low": 0.1315241556410239,
+          "ci95_high": 0.14037465295738216,
+          "wins": 15,
+          "win_rate": 1.0,
+          "wilcoxon_p": 6.103515625e-05,
+          "bh_fdr_q": 6.103515625e-05
+        },
+        "T_Neural_t_priv_full": {
+          "n": 15,
+          "mean_diff": 0.05381546785845771,
+          "ci95_low": 0.04732647417092522,
+          "ci95_high": 0.059734346199953686,
+          "wins": 15,
+          "win_rate": 1.0,
+          "wilcoxon_p": 6.103515625e-05,
+          "bh_fdr_q": 6.103515625e-05
+        }
+      },
+      "global_rmse": {
+        "Ridge_FullGE": {
+          "status": "missing_stage2_per_fold",
+          "mean_diff": -0.0018334328323126453
+        },
+        "S2_L1000_978__Ridge": {
+          "status": "missing_stage2_per_fold",
+          "mean_diff": -0.0026267711060969923
+        },
+        "ElasticNet_TopGenes": {
+          "status": "missing_stage2_per_fold",
+          "mean_diff": -0.003081826859504047
+        },
+        "LightGBM_FullOmics": {
+          "status": "missing_stage2_per_fold",
+          "mean_diff": -0.003601549353520264
+        },
+        "Naive_LineageDrugMean": {
+          "status": "missing_stage2_per_fold",
+          "mean_diff": -0.005476002975884797
+        },
+        "S0_DNA_Only__MLP_Scratch": {
+          "status": "missing_stage2_per_fold",
+          "mean_diff": -0.009802290196377086
+        },
+        "S1_RNA_128_HVG__MLP_Scratch": {
+          "status": "missing_stage2_per_fold",
+          "mean_diff": -0.006652965610370598
+        },
+        "Legacy_B0_Bilinear": {
+          "status": "missing_stage2_per_fold",
+          "mean_diff": -0.009763699741949947
+        },
+        "Legacy_T0_Multimodal": {
+          "status": "missing_stage2_per_fold",
+          "mean_diff": -0.012853024881805702
+        },
+        "T_Tab_MultiViewRidge": {
+          "n": 15,
+          "mean_diff": -0.000403890649202752,
+          "ci95_low": -0.0005138092595904511,
+          "ci95_high": -0.00029498178964980045,
+          "wins": 14,
+          "win_rate": 0.9333333333333333,
+          "wilcoxon_p": 0.0001220703125,
+          "bh_fdr_q": 0.0001220703125
+        },
+        "T_Tab_PerDrugLGBM": {
+          "n": 15,
+          "mean_diff": -0.0014121818387983858,
+          "ci95_low": -0.0015567967153069663,
+          "ci95_high": -0.001240814961536178,
+          "wins": 15,
+          "win_rate": 1.0,
+          "wilcoxon_p": 6.103515625e-05,
+          "bh_fdr_q": 8.138020833333333e-05
+        },
+        "T_Tab_PerDrugElasticNet": {
+          "n": 15,
+          "mean_diff": -0.021363268832606887,
+          "ci95_low": -0.022200463654253325,
+          "ci95_high": -0.020510090734140958,
+          "wins": 15,
+          "win_rate": 1.0,
+          "wilcoxon_p": 6.103515625e-05,
+          "bh_fdr_q": 8.138020833333333e-05
+        },
+        "T_Neural_t_priv_full": {
+          "n": 15,
+          "mean_diff": -0.004966990034525922,
+          "ci95_low": -0.005329330686842821,
+          "ci95_high": -0.004612258261505476,
+          "wins": 15,
+          "win_rate": 1.0,
+          "wilcoxon_p": 6.103515625e-05,
+          "bh_fdr_q": 8.138020833333333e-05
+        }
+      },
+      "global_r2": {
+        "Ridge_FullGE": {
+          "status": "missing_stage2_per_fold",
+          "mean_diff": 0.014832111346028798
+        },
+        "S2_L1000_978__Ridge": {
+          "status": "missing_stage2_per_fold",
+          "mean_diff": 0.021343046279046263
+        },
+        "ElasticNet_TopGenes": {
+          "status": "missing_stage2_per_fold",
+          "mean_diff": 0.02500188918433155
+        },
+        "LightGBM_FullOmics": {
+          "status": "missing_stage2_per_fold",
+          "mean_diff": 0.029261167990936476
+        },
+        "Naive_LineageDrugMean": {
+          "status": "missing_stage2_per_fold",
+          "mean_diff": 0.04506082343061568
+        },
+        "S0_DNA_Only__MLP_Scratch": {
+          "status": "missing_stage2_per_fold",
+          "mean_diff": 0.0829264334529054
+        },
+        "S1_RNA_128_HVG__MLP_Scratch": {
+          "status": "missing_stage2_per_fold",
+          "mean_diff": 0.05523068955480348
+        },
+        "Legacy_B0_Bilinear": {
+          "status": "missing_stage2_per_fold",
+          "mean_diff": 0.08247076234276074
+        },
+        "Legacy_T0_Multimodal": {
+          "status": "missing_stage2_per_fold",
+          "mean_diff": 0.1104134220296713
+        },
+        "T_Tab_MultiViewRidge": {
+          "n": 15,
+          "mean_diff": 0.003231854730271618,
+          "ci95_low": 0.00234075211908473,
+          "ci95_high": 0.004138081124700053,
+          "wins": 14,
+          "win_rate": 0.9333333333333333,
+          "wilcoxon_p": 0.0001220703125,
+          "bh_fdr_q": 0.0001220703125
+        },
+        "T_Tab_PerDrugLGBM": {
+          "n": 15,
+          "mean_diff": 0.011346974654674795,
+          "ci95_low": 0.009977150910694621,
+          "ci95_high": 0.012566797489226062,
+          "wins": 15,
+          "win_rate": 1.0,
+          "wilcoxon_p": 6.103515625e-05,
+          "bh_fdr_q": 8.138020833333333e-05
+        },
+        "T_Tab_PerDrugElasticNet": {
+          "n": 15,
+          "mean_diff": 0.19365480787068245,
+          "ci95_low": 0.1823644355480525,
+          "ci95_high": 0.20516369850915547,
+          "wins": 15,
+          "win_rate": 1.0,
+          "wilcoxon_p": 6.103515625e-05,
+          "bh_fdr_q": 8.138020833333333e-05
+        },
+        "T_Neural_t_priv_full": {
+          "n": 15,
+          "mean_diff": 0.040857572635868936,
+          "ci95_low": 0.037710675154473655,
+          "ci95_high": 0.044218606933957745,
+          "wins": 15,
+          "win_rate": 1.0,
+          "wilcoxon_p": 6.103515625e-05,
+          "bh_fdr_q": 8.138020833333333e-05
+        }
+      },
+      "per_cell_ndcg5": {
+        "Ridge_FullGE": {
+          "status": "missing_stage2_per_fold",
+          "mean_diff": 0.0045535547256987385
+        },
+        "S2_L1000_978__Ridge": {
+          "status": "missing_stage2_per_fold",
+          "mean_diff": 0.006100560496501206
+        },
+        "ElasticNet_TopGenes": {
+          "status": "missing_stage2_per_fold",
+          "mean_diff": 0.013465480813332098
+        },
+        "LightGBM_FullOmics": {
+          "status": "missing_stage2_per_fold",
+          "mean_diff": 0.004387325970642064
+        },
+        "Naive_LineageDrugMean": {
+          "status": "missing_stage2_per_fold",
+          "mean_diff": 0.007774796919178373
+        },
+        "S0_DNA_Only__MLP_Scratch": {
+          "status": "missing_stage2_per_fold",
+          "mean_diff": 0.010504121176007963
+        },
+        "S1_RNA_128_HVG__MLP_Scratch": {
+          "status": "missing_stage2_per_fold",
+          "mean_diff": 0.007334375176104357
+        },
+        "Legacy_B0_Bilinear": {
+          "status": "missing_stage2_per_fold",
+          "mean_diff": 0.010444743019773828
+        },
+        "Legacy_T0_Multimodal": {
+          "status": "missing_stage2_per_fold",
+          "mean_diff": 0.010103027045060387
+        },
+        "T_Tab_MultiViewRidge": {
+          "n": 15,
+          "mean_diff": 0.0013711670280878976,
+          "ci95_low": 0.0005081143234220758,
+          "ci95_high": 0.002287998677420044,
+          "wins": 10,
+          "win_rate": 0.6666666666666666,
+          "wilcoxon_p": 0.02154541015625,
+          "bh_fdr_q": 0.02154541015625
+        },
+        "T_Tab_PerDrugLGBM": {
+          "n": 15,
+          "mean_diff": 0.0017982548874940847,
+          "ci95_low": 0.0008699442825510396,
+          "ci95_high": 0.002831850106386042,
+          "wins": 13,
+          "win_rate": 0.8666666666666667,
+          "wilcoxon_p": 0.00152587890625,
+          "bh_fdr_q": 0.002034505208333333
+        },
+        "T_Tab_PerDrugElasticNet": {
+          "n": 15,
+          "mean_diff": 0.05932607780010682,
+          "ci95_low": 0.056022521596601725,
+          "ci95_high": 0.06251501589157384,
+          "wins": 15,
+          "win_rate": 1.0,
+          "wilcoxon_p": 6.103515625e-05,
+          "bh_fdr_q": 0.0001220703125
+        },
+        "T_Neural_t_priv_full": {
+          "n": 15,
+          "mean_diff": 0.010310675246000045,
+          "ci95_low": 0.008828497036695833,
+          "ci95_high": 0.011883971454799603,
+          "wins": 15,
+          "win_rate": 1.0,
+          "wilcoxon_p": 6.103515625e-05,
+          "bh_fdr_q": 0.0001220703125
+        }
+      },
+      "centered_ndcg5": {
+        "T_Tab_MultiViewRidge": {
+          "n": 15,
+          "mean_diff": 0.008321170851166126,
+          "ci95_low": 0.006028052574319359,
+          "ci95_high": 0.010623999457845548,
+          "wins": 14,
+          "win_rate": 0.9333333333333333,
+          "wilcoxon_p": 0.0001220703125,
+          "bh_fdr_q": 0.00016276041666666666
+        },
+        "T_Tab_PerDrugLGBM": {
+          "n": 15,
+          "mean_diff": 0.013779668046250467,
+          "ci95_low": 0.009750654311149434,
+          "ci95_high": 0.017414592678732747,
+          "wins": 14,
+          "win_rate": 0.9333333333333333,
+          "wilcoxon_p": 0.00018310546875,
+          "bh_fdr_q": 0.00018310546875
+        },
+        "T_Tab_PerDrugElasticNet": {
+          "n": 15,
+          "mean_diff": 0.08093731846389485,
+          "ci95_low": 0.07356258194587954,
+          "ci95_high": 0.08734840437484007,
+          "wins": 15,
+          "win_rate": 1.0,
+          "wilcoxon_p": 6.103515625e-05,
+          "bh_fdr_q": 0.0001220703125
+        },
+        "T_Neural_t_priv_full": {
+          "n": 15,
+          "mean_diff": 0.058281007547585716,
+          "ci95_low": 0.05181053134799508,
+          "ci95_high": 0.06452662978450066,
+          "wins": 15,
+          "win_rate": 1.0,
+          "wilcoxon_p": 6.103515625e-05,
+          "bh_fdr_q": 0.0001220703125
+        }
+      },
+      "personalized_hit5": {
+        "T_Tab_MultiViewRidge": {
+          "n": 15,
+          "mean_diff": 0.009753695386975738,
+          "ci95_low": 0.0074913101639523276,
+          "ci95_high": 0.012278937314754166,
+          "wins": 15,
+          "win_rate": 1.0,
+          "wilcoxon_p": 6.103515625e-05,
+          "bh_fdr_q": 0.0001220703125
+        },
+        "T_Tab_PerDrugLGBM": {
+          "n": 15,
+          "mean_diff": 0.017880893451949875,
+          "ci95_low": 0.012858418915228145,
+          "ci95_high": 0.022490912772571484,
+          "wins": 14,
+          "win_rate": 0.9333333333333333,
+          "wilcoxon_p": 0.0001220703125,
+          "bh_fdr_q": 0.00016276041666666666
+        },
+        "T_Tab_PerDrugElasticNet": {
+          "n": 15,
+          "mean_diff": 0.07052731753947969,
+          "ci95_low": 0.06436005648441502,
+          "ci95_high": 0.07627699794033227,
+          "wins": 15,
+          "win_rate": 1.0,
+          "wilcoxon_p": 6.103515625e-05,
+          "bh_fdr_q": 0.0001220703125
+        },
+        "T_Neural_t_priv_full": {
+          "n": 15,
+          "mean_diff": 0.01954110472505703,
+          "ci95_low": 0.01116157437776724,
+          "ci95_high": 0.027489638419896517,
+          "wins": 12,
+          "win_rate": 0.8,
+          "wilcoxon_p": 0.0028648155524898344,
+          "bh_fdr_q": 0.0028648155524898344
+        }
+      }
+    },
+    "p4_lto": {
+      "per_drug_scc": {
+        "Ridge_FullGE": {
+          "n": 9,
+          "mean_diff": 0.02364881985306521,
+          "ci95_low": 0.016118871740994172,
+          "ci95_high": 0.032263597848044154,
+          "wins": 9,
+          "win_rate": 1.0,
+          "wilcoxon_p": 0.00390625,
+          "bh_fdr_q": 0.00439453125
+        },
+        "S2_L1000_978__Ridge": {
+          "n": 9,
+          "mean_diff": 0.03240594824390194,
+          "ci95_low": 0.020748848257238328,
+          "ci95_high": 0.047736086717446405,
+          "wins": 9,
+          "win_rate": 1.0,
+          "wilcoxon_p": 0.00390625,
+          "bh_fdr_q": 0.00439453125
+        },
+        "ElasticNet_TopGenes": {
+          "n": 9,
+          "mean_diff": 0.053990910898248624,
+          "ci95_low": 0.03381237480479631,
+          "ci95_high": 0.07416261058267092,
+          "wins": 8,
+          "win_rate": 0.8888888888888888,
+          "wilcoxon_p": 0.0078125,
+          "bh_fdr_q": 0.0078125
+        },
+        "LightGBM_FullOmics": {
+          "n": 9,
+          "mean_diff": 0.12028097747158134,
+          "ci95_low": 0.1028813951423203,
+          "ci95_high": 0.13852461191378998,
+          "wins": 9,
+          "win_rate": 1.0,
+          "wilcoxon_p": 0.00390625,
+          "bh_fdr_q": 0.00439453125
+        },
+        "Naive_LineageDrugMean": {
+          "n": 9,
+          "mean_diff": 0.1848992280117392,
+          "ci95_low": 0.1405747034659912,
+          "ci95_high": 0.22941554557697966,
+          "wins": 9,
+          "win_rate": 1.0,
+          "wilcoxon_p": 0.00390625,
+          "bh_fdr_q": 0.00439453125
+        },
+        "S0_DNA_Only__MLP_Scratch": {
+          "n": 9,
+          "mean_diff": 0.1260427407208564,
+          "ci95_low": 0.08160219298692432,
+          "ci95_high": 0.17087660594418258,
+          "wins": 9,
+          "win_rate": 1.0,
+          "wilcoxon_p": 0.00390625,
+          "bh_fdr_q": 0.00439453125
+        },
+        "S1_RNA_128_HVG__MLP_Scratch": {
+          "n": 9,
+          "mean_diff": 0.1080914205293829,
+          "ci95_low": 0.07493483921675766,
+          "ci95_high": 0.13906556033509912,
+          "wins": 9,
+          "win_rate": 1.0,
+          "wilcoxon_p": 0.00390625,
+          "bh_fdr_q": 0.00439453125
+        },
+        "Legacy_B0_Bilinear": {
+          "n": 9,
+          "mean_diff": 0.1516066241256305,
+          "ci95_low": 0.12546544675911653,
+          "ci95_high": 0.1766866168224202,
+          "wins": 9,
+          "win_rate": 1.0,
+          "wilcoxon_p": 0.00390625,
+          "bh_fdr_q": 0.00439453125
+        },
+        "Legacy_T0_Multimodal": {
+          "n": 9,
+          "mean_diff": 0.1933597690251582,
+          "ci95_low": 0.16052285067948638,
+          "ci95_high": 0.23092995639155456,
+          "wins": 9,
+          "win_rate": 1.0,
+          "wilcoxon_p": 0.00390625,
+          "bh_fdr_q": 0.00439453125
+        },
+        "T_Tab_MultiViewRidge": {
+          "n": 9,
+          "mean_diff": 0.004397378389340448,
+          "ci95_low": -0.0006443070586981366,
+          "ci95_high": 0.010260669455889646,
+          "wins": 6,
+          "win_rate": 0.6666666666666666,
+          "wilcoxon_p": 0.25,
+          "bh_fdr_q": 0.25
+        },
+        "T_Tab_PerDrugLGBM": {
+          "n": 9,
+          "mean_diff": 0.030399966850610187,
+          "ci95_low": 0.01809609136117723,
+          "ci95_high": 0.04430982583388809,
+          "wins": 9,
+          "win_rate": 1.0,
+          "wilcoxon_p": 0.00390625,
+          "bh_fdr_q": 0.0078125
+        },
+        "T_Tab_PerDrugElasticNet": {
+          "n": 9,
+          "mean_diff": 0.0907323664510951,
+          "ci95_low": 0.06723733169841803,
+          "ci95_high": 0.11581481009082566,
+          "wins": 9,
+          "win_rate": 1.0,
+          "wilcoxon_p": 0.00390625,
+          "bh_fdr_q": 0.0078125
+        },
+        "T_Neural_t_priv_full": {
+          "n": 9,
+          "mean_diff": 0.05812028041633943,
+          "ci95_low": 0.034849248720418835,
+          "ci95_high": 0.07882944399041796,
+          "wins": 8,
+          "win_rate": 0.8888888888888888,
+          "wilcoxon_p": 0.0078125,
+          "bh_fdr_q": 0.010416666666666666
+        }
+      },
+      "per_drug_pcc": {
+        "Ridge_FullGE": {
+          "status": "missing_stage2_per_fold",
+          "mean_diff": 0.028609867282105877
+        },
+        "S2_L1000_978__Ridge": {
+          "status": "missing_stage2_per_fold",
+          "mean_diff": 0.03586566073816802
+        },
+        "ElasticNet_TopGenes": {
+          "status": "missing_stage2_per_fold",
+          "mean_diff": 0.05792079911607806
+        },
+        "LightGBM_FullOmics": {
+          "status": "missing_stage2_per_fold",
+          "mean_diff": 0.12036027396284957
+        },
+        "Naive_LineageDrugMean": {
+          "status": "missing_stage2_per_fold",
+          "mean_diff": 0.20091922575820995
+        },
+        "S0_DNA_Only__MLP_Scratch": {
+          "status": "missing_stage2_per_fold",
+          "mean_diff": 0.13672991517322786
+        },
+        "S1_RNA_128_HVG__MLP_Scratch": {
+          "status": "missing_stage2_per_fold",
+          "mean_diff": 0.11856840557632252
+        },
+        "Legacy_B0_Bilinear": {
+          "status": "missing_stage2_per_fold",
+          "mean_diff": 0.16199922217883372
+        },
+        "Legacy_T0_Multimodal": {
+          "status": "missing_stage2_per_fold",
+          "mean_diff": 0.19678581363876843
+        },
+        "T_Tab_MultiViewRidge": {
+          "n": 9,
+          "mean_diff": 0.007066404066889452,
+          "ci95_low": 0.0018711653899860976,
+          "ci95_high": 0.01309536613794271,
+          "wins": 7,
+          "win_rate": 0.7777777777777778,
+          "wilcoxon_p": 0.0390625,
+          "bh_fdr_q": 0.0390625
+        },
+        "T_Tab_PerDrugLGBM": {
+          "n": 9,
+          "mean_diff": 0.03266778901194773,
+          "ci95_low": 0.020508656765345145,
+          "ci95_high": 0.045063920010732186,
+          "wins": 9,
+          "win_rate": 1.0,
+          "wilcoxon_p": 0.00390625,
+          "bh_fdr_q": 0.0078125
+        },
+        "T_Tab_PerDrugElasticNet": {
+          "n": 9,
+          "mean_diff": 0.09722502627101243,
+          "ci95_low": 0.07448285383619886,
+          "ci95_high": 0.1196989637351015,
+          "wins": 9,
+          "win_rate": 1.0,
+          "wilcoxon_p": 0.00390625,
+          "bh_fdr_q": 0.0078125
+        },
+        "T_Neural_t_priv_full": {
+          "n": 9,
+          "mean_diff": 0.06568749697012694,
+          "ci95_low": 0.03951871786807237,
+          "ci95_high": 0.0877368756313969,
+          "wins": 8,
+          "win_rate": 0.8888888888888888,
+          "wilcoxon_p": 0.0078125,
+          "bh_fdr_q": 0.010416666666666666
+        }
+      },
+      "global_rmse": {
+        "Ridge_FullGE": {
+          "status": "missing_stage2_per_fold",
+          "mean_diff": -0.0022000444404422087
+        },
+        "S2_L1000_978__Ridge": {
+          "status": "missing_stage2_per_fold",
+          "mean_diff": -0.002125786464140439
+        },
+        "ElasticNet_TopGenes": {
+          "status": "missing_stage2_per_fold",
+          "mean_diff": -0.003054745557457453
+        },
+        "LightGBM_FullOmics": {
+          "status": "missing_stage2_per_fold",
+          "mean_diff": -0.005754581523964006
+        },
+        "Naive_LineageDrugMean": {
+          "status": "missing_stage2_per_fold",
+          "mean_diff": -0.008409230713080654
+        },
+        "S0_DNA_Only__MLP_Scratch": {
+          "status": "missing_stage2_per_fold",
+          "mean_diff": -0.008739391695300719
+        },
+        "S1_RNA_128_HVG__MLP_Scratch": {
+          "status": "missing_stage2_per_fold",
+          "mean_diff": -0.006652377302461987
+        },
+        "Legacy_B0_Bilinear": {
+          "status": "missing_stage2_per_fold",
+          "mean_diff": -0.008415617224882974
+        },
+        "Legacy_T0_Multimodal": {
+          "status": "missing_stage2_per_fold",
+          "mean_diff": -0.010601854853282647
+        },
+        "T_Tab_MultiViewRidge": {
+          "n": 9,
+          "mean_diff": -0.00044110403157945514,
+          "ci95_low": -0.0011455239887787514,
+          "ci95_high": 0.0001897364052311381,
+          "wins": 6,
+          "win_rate": 0.6666666666666666,
+          "wilcoxon_p": 0.359375,
+          "bh_fdr_q": 0.359375
+        },
+        "T_Tab_PerDrugLGBM": {
+          "n": 9,
+          "mean_diff": -0.0014547967219064426,
+          "ci95_low": -0.0019236856410238424,
+          "ci95_high": -0.0009094282160988718,
+          "wins": 8,
+          "win_rate": 0.8888888888888888,
+          "wilcoxon_p": 0.0078125,
+          "bh_fdr_q": 0.010416666666666666
+        },
+        "T_Tab_PerDrugElasticNet": {
+          "n": 9,
+          "mean_diff": -0.026183901827395484,
+          "ci95_low": -0.027540793737159366,
+          "ci95_high": -0.02454706818409202,
+          "wins": 9,
+          "win_rate": 1.0,
+          "wilcoxon_p": 0.00390625,
+          "bh_fdr_q": 0.0078125
+        },
+        "T_Neural_t_priv_full": {
+          "n": 9,
+          "mean_diff": -0.005663725250951439,
+          "ci95_low": -0.007312622021122869,
+          "ci95_high": -0.003974208371389626,
+          "wins": 9,
+          "win_rate": 1.0,
+          "wilcoxon_p": 0.00390625,
+          "bh_fdr_q": 0.0078125
+        }
+      },
+      "global_r2": {
+        "Ridge_FullGE": {
+          "status": "missing_stage2_per_fold",
+          "mean_diff": 0.018753886612662862
+        },
+        "S2_L1000_978__Ridge": {
+          "status": "missing_stage2_per_fold",
+          "mean_diff": 0.019720209328442984
+        },
+        "ElasticNet_TopGenes": {
+          "status": "missing_stage2_per_fold",
+          "mean_diff": 0.029348969860637286
+        },
+        "LightGBM_FullOmics": {
+          "status": "missing_stage2_per_fold",
+          "mean_diff": 0.051547593851190565
+        },
+        "Naive_LineageDrugMean": {
+          "status": "missing_stage2_per_fold",
+          "mean_diff": 0.08007416777890564
+        },
+        "S0_DNA_Only__MLP_Scratch": {
+          "status": "missing_stage2_per_fold",
+          "mean_diff": 0.0823470445612905
+        },
+        "S1_RNA_128_HVG__MLP_Scratch": {
+          "status": "missing_stage2_per_fold",
+          "mean_diff": 0.06772426914265872
+        },
+        "Legacy_B0_Bilinear": {
+          "status": "missing_stage2_per_fold",
+          "mean_diff": 0.08090770377793655
+        },
+        "Legacy_T0_Multimodal": {
+          "status": "missing_stage2_per_fold",
+          "mean_diff": 0.10225444305771969
+        },
+        "T_Tab_MultiViewRidge": {
+          "n": 9,
+          "mean_diff": 0.0031244642130879604,
+          "ci95_low": -0.002119178064730831,
+          "ci95_high": 0.00845970824515188,
+          "wins": 6,
+          "win_rate": 0.6666666666666666,
+          "wilcoxon_p": 0.42578125,
+          "bh_fdr_q": 0.42578125
+        },
+        "T_Tab_PerDrugLGBM": {
+          "n": 9,
+          "mean_diff": 0.01419896457988818,
+          "ci95_low": 0.00873389856471706,
+          "ci95_high": 0.019047809240212894,
+          "wins": 8,
+          "win_rate": 0.8888888888888888,
+          "wilcoxon_p": 0.0078125,
+          "bh_fdr_q": 0.010416666666666666
+        },
+        "T_Tab_PerDrugElasticNet": {
+          "n": 9,
+          "mean_diff": 0.28385373019641935,
+          "ci95_low": 0.24734321628938172,
+          "ci95_high": 0.32437970345550543,
+          "wins": 9,
+          "win_rate": 1.0,
+          "wilcoxon_p": 0.00390625,
+          "bh_fdr_q": 0.0078125
+        },
+        "T_Neural_t_priv_full": {
+          "n": 9,
+          "mean_diff": 0.056692135886465746,
+          "ci95_low": 0.03766658572504352,
+          "ci95_high": 0.07519098918653498,
+          "wins": 9,
+          "win_rate": 1.0,
+          "wilcoxon_p": 0.00390625,
+          "bh_fdr_q": 0.0078125
+        }
+      },
+      "per_cell_ndcg5": {
+        "Ridge_FullGE": {
+          "status": "missing_stage2_per_fold",
+          "mean_diff": 0.007536654177276114
+        },
+        "S2_L1000_978__Ridge": {
+          "status": "missing_stage2_per_fold",
+          "mean_diff": 0.0013896855072269565
+        },
+        "ElasticNet_TopGenes": {
+          "status": "missing_stage2_per_fold",
+          "mean_diff": 0.017692286674711566
+        },
+        "LightGBM_FullOmics": {
+          "status": "missing_stage2_per_fold",
+          "mean_diff": 0.00262072235973998
+        },
+        "Naive_LineageDrugMean": {
+          "status": "missing_stage2_per_fold",
+          "mean_diff": 0.005411026444209099
+        },
+        "S0_DNA_Only__MLP_Scratch": {
+          "status": "missing_stage2_per_fold",
+          "mean_diff": 0.0005315356463193588
+        },
+        "S1_RNA_128_HVG__MLP_Scratch": {
+          "status": "missing_stage2_per_fold",
+          "mean_diff": 0.001424830469669236
+        },
+        "Legacy_B0_Bilinear": {
+          "status": "missing_stage2_per_fold",
+          "mean_diff": 0.0036870623209129816
+        },
+        "Legacy_T0_Multimodal": {
+          "status": "missing_stage2_per_fold",
+          "mean_diff": 0.0019113220531686848
+        },
+        "T_Tab_MultiViewRidge": {
+          "n": 9,
+          "mean_diff": 0.0014698639106684513,
+          "ci95_low": -0.001207735576492345,
+          "ci95_high": 0.004327053036190342,
+          "wins": 6,
+          "win_rate": 0.6666666666666666,
+          "wilcoxon_p": 0.49609375,
+          "bh_fdr_q": 0.49609375
+        },
+        "T_Tab_PerDrugLGBM": {
+          "n": 9,
+          "mean_diff": 0.0023142617866545156,
+          "ci95_low": -0.0014405117799477507,
+          "ci95_high": 0.006033023295659603,
+          "wins": 5,
+          "win_rate": 0.5555555555555556,
+          "wilcoxon_p": 0.25,
+          "bh_fdr_q": 0.3333333333333333
+        },
+        "T_Tab_PerDrugElasticNet": {
+          "n": 9,
+          "mean_diff": 0.08132242400287219,
+          "ci95_low": 0.06856757046848809,
+          "ci95_high": 0.09424140516644151,
+          "wins": 9,
+          "win_rate": 1.0,
+          "wilcoxon_p": 0.00390625,
+          "bh_fdr_q": 0.015625
+        },
+        "T_Neural_t_priv_full": {
+          "n": 9,
+          "mean_diff": 0.0064558189104954155,
+          "ci95_low": 0.0014137056789600827,
+          "ci95_high": 0.0116751716842344,
+          "wins": 7,
+          "win_rate": 0.7777777777777778,
+          "wilcoxon_p": 0.07421875,
+          "bh_fdr_q": 0.1484375
+        }
+      },
+      "centered_ndcg5": {
+        "T_Tab_MultiViewRidge": {
+          "n": 9,
+          "mean_diff": 0.010935741389431727,
+          "ci95_low": 0.0005592375627627303,
+          "ci95_high": 0.020461407092549608,
+          "wins": 6,
+          "win_rate": 0.6666666666666666,
+          "wilcoxon_p": 0.12890625,
+          "bh_fdr_q": 0.12890625
+        },
+        "T_Tab_PerDrugLGBM": {
+          "n": 9,
+          "mean_diff": 0.01933117784700526,
+          "ci95_low": 0.005647129926600378,
+          "ci95_high": 0.035145582987814485,
+          "wins": 7,
+          "win_rate": 0.7777777777777778,
+          "wilcoxon_p": 0.0546875,
+          "bh_fdr_q": 0.07291666666666666
+        },
+        "T_Tab_PerDrugElasticNet": {
+          "n": 9,
+          "mean_diff": 0.11149977623629123,
+          "ci95_low": 0.0795508909176873,
+          "ci95_high": 0.14630714075175377,
+          "wins": 9,
+          "win_rate": 1.0,
+          "wilcoxon_p": 0.00390625,
+          "bh_fdr_q": 0.0078125
+        },
+        "T_Neural_t_priv_full": {
+          "n": 9,
+          "mean_diff": 0.08380242331028244,
+          "ci95_low": 0.05447016410425043,
+          "ci95_high": 0.11841301198362143,
+          "wins": 9,
+          "win_rate": 1.0,
+          "wilcoxon_p": 0.00390625,
+          "bh_fdr_q": 0.0078125
+        }
+      },
+      "personalized_hit5": {
+        "T_Tab_MultiViewRidge": {
+          "n": 9,
+          "mean_diff": 0.011779390814135985,
+          "ci95_low": -0.001309296571226591,
+          "ci95_high": 0.024626214550218038,
+          "wins": 5,
+          "win_rate": 0.5555555555555556,
+          "wilcoxon_p": 0.296875,
+          "bh_fdr_q": 0.296875
+        },
+        "T_Tab_PerDrugLGBM": {
+          "n": 9,
+          "mean_diff": 0.034088537276700484,
+          "ci95_low": 0.013668559452766614,
+          "ci95_high": 0.059496261635967475,
+          "wins": 8,
+          "win_rate": 0.8888888888888888,
+          "wilcoxon_p": 0.0078125,
+          "bh_fdr_q": 0.010416666666666666
+        },
+        "T_Tab_PerDrugElasticNet": {
+          "n": 9,
+          "mean_diff": 0.08608578497340548,
+          "ci95_low": 0.05329739333737904,
+          "ci95_high": 0.12509509976830235,
+          "wins": 9,
+          "win_rate": 1.0,
+          "wilcoxon_p": 0.00390625,
+          "bh_fdr_q": 0.010416666666666666
+        },
+        "T_Neural_t_priv_full": {
+          "n": 9,
+          "mean_diff": 0.05519283884000855,
+          "ci95_low": 0.023952498044538462,
+          "ci95_high": 0.09394531585046474,
+          "wins": 8,
+          "win_rate": 0.8888888888888888,
+          "wilcoxon_p": 0.0078125,
+          "bh_fdr_q": 0.010416666666666666
+        }
+      }
+    }
+  },
+  "stack_weights_summary": {
+    "p1_lco": {
+      "mean": {
+        "T_Tab_MultiViewRidge": 0.5690336063088054,
+        "T_Tab_PerDrugLGBM": 0.34684318007036485,
+        "T_Tab_PerDrugElasticNet": 0.019103581601326743,
+        "T_Neural_t_priv_full": 0.0650196320195029
+      },
+      "sd": {
+        "T_Tab_MultiViewRidge": 0.031505773437077396,
+        "T_Tab_PerDrugLGBM": 0.0203750505465239,
+        "T_Tab_PerDrugElasticNet": 0.006732711966199841,
+        "T_Neural_t_priv_full": 0.022898803313042088
+      },
+      "per_fold": {
+        "p1_lco_s0_f0": {
+          "T_Tab_MultiViewRidge": 0.5387398508727459,
+          "T_Tab_PerDrugLGBM": 0.38955068578344226,
+          "T_Tab_PerDrugElasticNet": 0.01942186947809522,
+          "T_Neural_t_priv_full": 0.052287593865716686
+        },
+        "p1_lco_s0_f1": {
+          "T_Tab_MultiViewRidge": 0.5451807479569823,
+          "T_Tab_PerDrugLGBM": 0.36171304485394634,
+          "T_Tab_PerDrugElasticNet": 0.018655639031544623,
+          "T_Neural_t_priv_full": 0.07445056815752671
+        },
+        "p1_lco_s0_f2": {
+          "T_Tab_MultiViewRidge": 0.5853736950245364,
+          "T_Tab_PerDrugLGBM": 0.32670899376490514,
+          "T_Tab_PerDrugElasticNet": 0.013157210672488793,
+          "T_Neural_t_priv_full": 0.0747601005380698
+        },
+        "p1_lco_s0_f3": {
+          "T_Tab_MultiViewRidge": 0.5762649015504768,
+          "T_Tab_PerDrugLGBM": 0.352783024185302,
+          "T_Tab_PerDrugElasticNet": 0.02208024562858266,
+          "T_Neural_t_priv_full": 0.048871828635638395
+        },
+        "p1_lco_s0_f4": {
+          "T_Tab_MultiViewRidge": 0.5860309498785677,
+          "T_Tab_PerDrugLGBM": 0.3492053941536578,
+          "T_Tab_PerDrugElasticNet": 0.021027597934325754,
+          "T_Neural_t_priv_full": 0.043736058033448794
+        },
+        "p1_lco_s1_f0": {
+          "T_Tab_MultiViewRidge": 0.5781159051258105,
+          "T_Tab_PerDrugLGBM": 0.3361625971560162,
+          "T_Tab_PerDrugElasticNet": 0.014561182869031174,
+          "T_Neural_t_priv_full": 0.07116031484914204
+        },
+        "p1_lco_s1_f1": {
+          "T_Tab_MultiViewRidge": 0.5357570949941712,
+          "T_Tab_PerDrugLGBM": 0.3722394779276698,
+          "T_Tab_PerDrugElasticNet": 0.024189897452172315,
+          "T_Neural_t_priv_full": 0.06781352962598652
+        },
+        "p1_lco_s1_f2": {
+          "T_Tab_MultiViewRidge": 0.4955871045985937,
+          "T_Tab_PerDrugLGBM": 0.3675025125225571,
+          "T_Tab_PerDrugElasticNet": 0.025920803306087394,
+          "T_Neural_t_priv_full": 0.11098957957276175
+        },
+        "p1_lco_s1_f3": {
+          "T_Tab_MultiViewRidge": 0.5728469059390539,
+          "T_Tab_PerDrugLGBM": 0.3646795780221096,
+          "T_Tab_PerDrugElasticNet": 0.013352515156318785,
+          "T_Neural_t_priv_full": 0.049121000882517786
+        },
+        "p1_lco_s1_f4": {
+          "T_Tab_MultiViewRidge": 0.6118083983557251,
+          "T_Tab_PerDrugLGBM": 0.34021522753640376,
+          "T_Tab_PerDrugElasticNet": 0.006322405796865343,
+          "T_Neural_t_priv_full": 0.041653968311005735
+        },
+        "p1_lco_s2_f0": {
+          "T_Tab_MultiViewRidge": 0.5414233121757585,
+          "T_Tab_PerDrugLGBM": 0.3282367245231826,
+          "T_Tab_PerDrugElasticNet": 0.021927148578377218,
+          "T_Neural_t_priv_full": 0.10841281472268167
+        },
+        "p1_lco_s2_f1": {
+          "T_Tab_MultiViewRidge": 0.5852162575851415,
+          "T_Tab_PerDrugLGBM": 0.33151875299690886,
+          "T_Tab_PerDrugElasticNet": 0.015661289889409406,
+          "T_Neural_t_priv_full": 0.0676036995285402
+        },
+        "p1_lco_s2_f2": {
+          "T_Tab_MultiViewRidge": 0.593561022080024,
+          "T_Tab_PerDrugLGBM": 0.3213992195898605,
+          "T_Tab_PerDrugElasticNet": 0.027505005590856474,
+          "T_Neural_t_priv_full": 0.057534752739259086
+        },
+        "p1_lco_s2_f3": {
+          "T_Tab_MultiViewRidge": 0.580311285482089,
+          "T_Tab_PerDrugLGBM": 0.3311944433955819,
+          "T_Tab_PerDrugElasticNet": 0.011482006615719551,
+          "T_Neural_t_priv_full": 0.07701226450660957
+        },
+        "p1_lco_s2_f4": {
+          "T_Tab_MultiViewRidge": 0.6092866630124064,
+          "T_Tab_PerDrugLGBM": 0.3295380246439287,
+          "T_Tab_PerDrugElasticNet": 0.031288906020026416,
+          "T_Neural_t_priv_full": 0.02988640632363854
+        }
+      }
+    },
+    "p4_lto": {
+      "mean": {
+        "T_Tab_MultiViewRidge": 0.5586431869901317,
+        "T_Tab_PerDrugLGBM": 0.33806197251705117,
+        "T_Tab_PerDrugElasticNet": 0.022836875127370836,
+        "T_Neural_t_priv_full": 0.0804579653654463
+      },
+      "sd": {
+        "T_Tab_MultiViewRidge": 0.037006583692254805,
+        "T_Tab_PerDrugLGBM": 0.037867093620049,
+        "T_Tab_PerDrugElasticNet": 0.0031654168076953857,
+        "T_Neural_t_priv_full": 0.016104938146861793
+      },
+      "per_fold": {
+        "p4_lto_s0_f0": {
+          "T_Tab_MultiViewRidge": 0.5706080261618732,
+          "T_Tab_PerDrugLGBM": 0.30572564487563486,
+          "T_Tab_PerDrugElasticNet": 0.026010573996086393,
+          "T_Neural_t_priv_full": 0.09765575496640558
+        },
+        "p4_lto_s0_f1": {
+          "T_Tab_MultiViewRidge": 0.5853349798816604,
+          "T_Tab_PerDrugLGBM": 0.32075100903587833,
+          "T_Tab_PerDrugElasticNet": 0.02259094092191153,
+          "T_Neural_t_priv_full": 0.07132307016054969
+        },
+        "p4_lto_s0_f2": {
+          "T_Tab_MultiViewRidge": 0.5984083743707557,
+          "T_Tab_PerDrugLGBM": 0.3118994246838685,
+          "T_Tab_PerDrugElasticNet": 0.028874724972692844,
+          "T_Neural_t_priv_full": 0.060817475972683
+        },
+        "p4_lto_s0_f3": {
+          "T_Tab_MultiViewRidge": 0.5948455030771821,
+          "T_Tab_PerDrugLGBM": 0.3275111601200203,
+          "T_Tab_PerDrugElasticNet": 0.02071194144155703,
+          "T_Neural_t_priv_full": 0.05693139536124043
+        },
+        "p4_lto_s0_f4": {
+          "T_Tab_MultiViewRidge": 0.5135918643739273,
+          "T_Tab_PerDrugLGBM": 0.38960481861804686,
+          "T_Tab_PerDrugElasticNet": 0.021971589494784408,
+          "T_Neural_t_priv_full": 0.07483172751324148
+        },
+        "p4_lto_s0_f5": {
+          "T_Tab_MultiViewRidge": 0.5415328500423935,
+          "T_Tab_PerDrugLGBM": 0.33934267923674954,
+          "T_Tab_PerDrugElasticNet": 0.02411497496941336,
+          "T_Neural_t_priv_full": 0.09500949575144363
+        },
+        "p4_lto_s0_f6": {
+          "T_Tab_MultiViewRidge": 0.5764841141073073,
+          "T_Tab_PerDrugLGBM": 0.30016584137847346,
+          "T_Tab_PerDrugElasticNet": 0.022128730441572066,
+          "T_Neural_t_priv_full": 0.10122131407264721
+        },
+        "p4_lto_s0_f7": {
+          "T_Tab_MultiViewRidge": 0.49111523900115595,
+          "T_Tab_PerDrugLGBM": 0.4104149971160326,
+          "T_Tab_PerDrugElasticNet": 0.021105393251274973,
+          "T_Neural_t_priv_full": 0.0773643706315366
+        },
+        "p4_lto_s0_f8": {
+          "T_Tab_MultiViewRidge": 0.5558677318949302,
+          "T_Tab_PerDrugLGBM": 0.33714217758875575,
+          "T_Tab_PerDrugElasticNet": 0.018023006657044923,
+          "T_Neural_t_priv_full": 0.08896708385926916
+        }
+      }
+    }
+  },
+  "calibration_summary": {
+    "s0_pooled": {
+      "n_pairs": 176217,
+      "error_uncertainty_spearman": 0.1515137484748333,
+      "decile_bins": [
+        {
+          "bin": 1,
+          "n": 17622,
+          "mean_pred_std": 0.10521923750638962,
+          "mean_abs_err": 0.04136926308274269,
+          "rmse": 0.06376698613166809
+        },
+        {
+          "bin": 2,
+          "n": 17622,
+          "mean_pred_std": 0.11117341369390488,
+          "mean_abs_err": 0.045041147619485855,
+          "rmse": 0.07825351506471634
+        },
+        {
+          "bin": 3,
+          "n": 17621,
+          "mean_pred_std": 0.11696068942546844,
+          "mean_abs_err": 0.023547617718577385,
+          "rmse": 0.03967016562819481
+        },
+        {
+          "bin": 4,
+          "n": 17622,
+          "mean_pred_std": 0.1176118329167366,
+          "mean_abs_err": 0.030876100063323975,
+          "rmse": 0.050769250839948654
+        },
+        {
+          "bin": 5,
+          "n": 17621,
+          "mean_pred_std": 0.11863064765930176,
+          "mean_abs_err": 0.055084191262722015,
+          "rmse": 0.08185167610645294
+        },
+        {
+          "bin": 6,
+          "n": 17622,
+          "mean_pred_std": 0.12245769053697586,
+          "mean_abs_err": 0.0811256393790245,
+          "rmse": 0.11750441789627075
+        },
+        {
+          "bin": 7,
+          "n": 17622,
+          "mean_pred_std": 0.12926644086837769,
+          "mean_abs_err": 0.029834816232323647,
+          "rmse": 0.05507468059659004
+        },
+        {
+          "bin": 8,
+          "n": 17619,
+          "mean_pred_std": 0.13006927073001862,
+          "mean_abs_err": 0.04506838321685791,
+          "rmse": 0.07272323220968246
+        },
+        {
+          "bin": 9,
+          "n": 17624,
+          "mean_pred_std": 0.1307508796453476,
+          "mean_abs_err": 0.038953498005867004,
+          "rmse": 0.06414930522441864
+        },
+        {
+          "bin": 10,
+          "n": 17622,
+          "mean_pred_std": 0.13342095911502838,
+          "mean_abs_err": 0.09027029573917389,
+          "rmse": 0.1282786726951599
+        }
+      ]
+    },
+    "p1_lco": {
+      "mean": {
+        "err_unc_spearman": 0.293897841332469,
+        "picp_90": 0.9656064777219525,
+        "gaussian_nll": -0.9956917915275167
+      },
+      "sd": {
+        "err_unc_spearman": 0.1951428044884659,
+        "picp_90": 0.010211689385067228,
+        "gaussian_nll": 0.05803847762279273
+      }
+    },
+    "p4_lto": {
+      "mean": {
+        "err_unc_spearman": 0.3069994284240293,
+        "picp_90": 0.964313840666224,
+        "gaussian_nll": -1.0047927826069933
+      },
+      "sd": {
+        "err_unc_spearman": 0.1793064312027254,
+        "picp_90": 0.019381917903756197,
+        "gaussian_nll": 0.124229334699842
+      }
+    }
+  },
+  "s0_ablation_decision": {
+    "winner": "t_priv_full",
+    "r3_fallback_triggered": false,
+    "rationale": "Full SCC 0.355422 meets R3 threshold 0.352422. Retained the full mode for CRISPR supervision when available.",
+    "max_neg_transfer": 0.003,
+    "ablation_results": {
+      "t_fm": {
+        "super_scc": 0.3549555663706961,
+        "super_centered_ndcg5": 0.6842044140752566,
+        "neural_scc": 0.30856209952717784,
+        "neural_centered_ndcg5": 0.6209586223620234
+      },
+      "t_priv_cross": {
+        "super_scc": 0.35531120161910623,
+        "super_centered_ndcg5": 0.6841852530754046,
+        "neural_scc": 0.308060130903286,
+        "neural_centered_ndcg5": 0.6209559275916016
+      },
+      "t_priv_full": {
+        "super_scc": 0.3554222468483347,
+        "super_centered_ndcg5": 0.6837890580356064,
+        "neural_scc": 0.30936928413688586,
+        "neural_centered_ndcg5": 0.6197623381081492
+      }
+    },
+    "selection_split": "val",
+    "available_inputs": {
+      "hallmark": true,
+      "crispr": true,
+      "ctrpv2": true,
+      "prism": true
+    }
+  },
+  "lco_15fold_table": {
+    "Super-Teacher": {
+      "stage": 3,
+      "mean": {
+        "per_drug_scc": 0.3549105956569989,
+        "per_drug_pcc": 0.38253758658316034,
+        "global_rmse": 0.0798312572028232,
+        "global_r2": 0.6820924258793875,
+        "per_cell_ndcg5": 0.8983017462499688,
+        "centered_ndcg5": 0.6813141013940633,
+        "personalized_hit5": 0.2520982688770863
+      },
+      "sd": {
+        "per_drug_scc": 0.02416744145138205,
+        "per_drug_pcc": 0.020758990260257158,
+        "global_rmse": 0.0020672111071462526,
+        "global_r2": 0.008496266642038952,
+        "per_cell_ndcg5": 0.005619857840881731,
+        "centered_ndcg5": 0.012080945550116682,
+        "personalized_hit5": 0.01427709994811501
+      },
+      "per_fold": {
+        "p1_lco_s0_f0": {
+          "per_drug_scc": 0.38478623472537066,
+          "per_drug_pcc": 0.3959933503462814,
+          "global_rmse": 0.08064950702145549,
+          "global_r2": 0.6865973840857102,
+          "per_cell_ndcg5": 0.9001577563715358,
+          "centered_ndcg5": 0.6888308393298365,
+          "personalized_hit5": 0.27132867132867133
+        },
+        "p1_lco_s0_f1": {
+          "per_drug_scc": 0.3202378061027845,
+          "per_drug_pcc": 0.35929676050663206,
+          "global_rmse": 0.0781672612427074,
+          "global_r2": 0.6703576566115493,
+          "per_cell_ndcg5": 0.9005944964305724,
+          "centered_ndcg5": 0.689716362359954,
+          "personalized_hit5": 0.24580152671755728
+        },
+        "p1_lco_s0_f2": {
+          "per_drug_scc": 0.34254797462933007,
+          "per_drug_pcc": 0.3746149959361341,
+          "global_rmse": 0.07942869965281796,
+          "global_r2": 0.680917480379917,
+          "per_cell_ndcg5": 0.8880887392045677,
+          "centered_ndcg5": 0.6612280622930645,
+          "personalized_hit5": 0.23576158940397351
+        },
+        "p1_lco_s0_f3": {
+          "per_drug_scc": 0.3545418616072334,
+          "per_drug_pcc": 0.3837597864069783,
+          "global_rmse": 0.0807887320568918,
+          "global_r2": 0.6873067544399485,
+          "per_cell_ndcg5": 0.9038053727763691,
+          "centered_ndcg5": 0.6644312508481209,
+          "personalized_hit5": 0.24604316546762592
+        },
+        "p1_lco_s0_f4": {
+          "per_drug_scc": 0.36955543142821945,
+          "per_drug_pcc": 0.3988407179233063,
+          "global_rmse": 0.08002314183389354,
+          "global_r2": 0.6847013711314127,
+          "per_cell_ndcg5": 0.8952356761562518,
+          "centered_ndcg5": 0.6944077139413257,
+          "personalized_hit5": 0.2728476821192053
+        },
+        "p1_lco_s1_f0": {
+          "per_drug_scc": 0.373296515837436,
+          "per_drug_pcc": 0.3943096947036186,
+          "global_rmse": 0.08077591879295648,
+          "global_r2": 0.677055356971342,
+          "per_cell_ndcg5": 0.8954125475984759,
+          "centered_ndcg5": 0.6856429956872416,
+          "personalized_hit5": 0.24729729729729727
+        },
+        "p1_lco_s1_f1": {
+          "per_drug_scc": 0.3304246305753413,
+          "per_drug_pcc": 0.36613897052900507,
+          "global_rmse": 0.07628804367388076,
+          "global_r2": 0.6891519959820175,
+          "per_cell_ndcg5": 0.9054432425993715,
+          "centered_ndcg5": 0.6959909949402394,
+          "personalized_hit5": 0.25547445255474455
+        },
+        "p1_lco_s1_f2": {
+          "per_drug_scc": 0.3615888234557942,
+          "per_drug_pcc": 0.38587783603004994,
+          "global_rmse": 0.08424198033505169,
+          "global_r2": 0.682528773920378,
+          "per_cell_ndcg5": 0.9042928014590671,
+          "centered_ndcg5": 0.6726678678084375,
+          "personalized_hit5": 0.24296296296296294
+        },
+        "p1_lco_s1_f3": {
+          "per_drug_scc": 0.3891231886480944,
+          "per_drug_pcc": 0.4170762476498209,
+          "global_rmse": 0.07727736968410706,
+          "global_r2": 0.6968168954186857,
+          "per_cell_ndcg5": 0.9013553537477808,
+          "centered_ndcg5": 0.683354868476897,
+          "personalized_hit5": 0.24697986577181205
+        },
+        "p1_lco_s1_f4": {
+          "per_drug_scc": 0.32041816041404275,
+          "per_drug_pcc": 0.34531926680859454,
+          "global_rmse": 0.0804544143063899,
+          "global_r2": 0.6671424056469312,
+          "per_cell_ndcg5": 0.8883559851042936,
+          "centered_ndcg5": 0.692336800085378,
+          "personalized_hit5": 0.2561643835616438
+        },
+        "p1_lco_s2_f0": {
+          "per_drug_scc": 0.3695413775446529,
+          "per_drug_pcc": 0.4020734615283225,
+          "global_rmse": 0.08188113653032182,
+          "global_r2": 0.6817921470570883,
+          "per_cell_ndcg5": 0.900986398933964,
+          "centered_ndcg5": 0.6849101629032781,
+          "personalized_hit5": 0.2638888888888889
+        },
+        "p1_lco_s2_f1": {
+          "per_drug_scc": 0.3377084813390689,
+          "per_drug_pcc": 0.36704993345905157,
+          "global_rmse": 0.07689788560778474,
+          "global_r2": 0.6758763127907728,
+          "per_cell_ndcg5": 0.9042022076452809,
+          "centered_ndcg5": 0.6761533654006497,
+          "personalized_hit5": 0.2356164383561644
+        },
+        "p1_lco_s2_f2": {
+          "per_drug_scc": 0.3222630141887523,
+          "per_drug_pcc": 0.3524709461475187,
+          "global_rmse": 0.07897571452548649,
+          "global_r2": 0.6706974246204609,
+          "per_cell_ndcg5": 0.8948390737704612,
+          "centered_ndcg5": 0.6582235602633211,
+          "personalized_hit5": 0.22676056338028172
+        },
+        "p1_lco_s2_f3": {
+          "per_drug_scc": 0.3802105713430287,
+          "per_drug_pcc": 0.39912780950012944,
+          "global_rmse": 0.080744419210338,
+          "global_r2": 0.6896059472041083,
+          "per_cell_ndcg5": 0.8990577610510625,
+          "centered_ndcg5": 0.6877445472549467,
+          "personalized_hit5": 0.2715328467153285
+        },
+        "p1_lco_s2_f4": {
+          "per_drug_scc": 0.36741486301583437,
+          "per_drug_pcc": 0.39611402127196266,
+          "global_rmse": 0.08087463356826502,
+          "global_r2": 0.6908384819304889,
+          "per_cell_ndcg5": 0.8926987809004774,
+          "centered_ndcg5": 0.6840721293182578,
+          "personalized_hit5": 0.263013698630137
+        }
+      }
+    },
+    "T_Tab_MultiViewRidge": {
+      "stage": 3,
+      "mean": {
+        "per_drug_scc": 0.34623559467799353,
+        "per_drug_pcc": 0.37398004754899045,
+        "global_rmse": 0.08023514785202596,
+        "global_r2": 0.6788605711491158,
+        "per_cell_ndcg5": 0.896930579221881,
+        "centered_ndcg5": 0.672992930542897,
+        "personalized_hit5": 0.24234457349011052
+      },
+      "sd": {
+        "per_drug_scc": 0.02352510609752181,
+        "per_drug_pcc": 0.02023998694843267,
+        "global_rmse": 0.002047494228056521,
+        "global_r2": 0.008653485470110673,
+        "per_cell_ndcg5": 0.005386567471194082,
+        "centered_ndcg5": 0.013698326281862393,
+        "personalized_hit5": 0.014722005206017049
+      },
+      "per_fold": {
+        "p1_lco_s0_f0": {
+          "per_drug_scc": 0.3767278217121631,
+          "per_drug_pcc": 0.3886879198269632,
+          "global_rmse": 0.08107045194534343,
+          "global_r2": 0.6833172765475957,
+          "per_cell_ndcg5": 0.8962468992013084,
+          "centered_ndcg5": 0.6731004038963638,
+          "personalized_hit5": 0.2643356643356643
+        },
+        "p1_lco_s0_f1": {
+          "per_drug_scc": 0.31921931849458224,
+          "per_drug_pcc": 0.3578125023041897,
+          "global_rmse": 0.0781500571570261,
+          "global_r2": 0.6705027447452216,
+          "per_cell_ndcg5": 0.9011469866991311,
+          "centered_ndcg5": 0.6757825189132327,
+          "personalized_hit5": 0.23511450381679388
+        },
+        "p1_lco_s0_f2": {
+          "per_drug_scc": 0.33129574766308656,
+          "per_drug_pcc": 0.3626850720534748,
+          "global_rmse": 0.0799593627436274,
+          "global_r2": 0.6766396576787809,
+          "per_cell_ndcg5": 0.8877713605875664,
+          "centered_ndcg5": 0.6540394947349791,
+          "personalized_hit5": 0.2251655629139073
+        },
+        "p1_lco_s0_f3": {
+          "per_drug_scc": 0.341728500805702,
+          "per_drug_pcc": 0.37402012233258275,
+          "global_rmse": 0.08129245743024788,
+          "global_r2": 0.6833952542232893,
+          "per_cell_ndcg5": 0.8988431042715678,
+          "centered_ndcg5": 0.6549634709658951,
+          "personalized_hit5": 0.23741007194244604
+        },
+        "p1_lco_s0_f4": {
+          "per_drug_scc": 0.3603012700483833,
+          "per_drug_pcc": 0.3898002796671414,
+          "global_rmse": 0.08027291826534352,
+          "global_r2": 0.6827300145378121,
+          "per_cell_ndcg5": 0.8957249991975391,
+          "centered_ndcg5": 0.6893344475279496,
+          "personalized_hit5": 0.2688741721854304
+        },
+        "p1_lco_s1_f0": {
+          "per_drug_scc": 0.36202140836232444,
+          "per_drug_pcc": 0.3815971625213942,
+          "global_rmse": 0.08131981923843168,
+          "global_r2": 0.672691652985893,
+          "per_cell_ndcg5": 0.8930665858373498,
+          "centered_ndcg5": 0.6823176788965792,
+          "personalized_hit5": 0.24189189189189186
+        },
+        "p1_lco_s1_f1": {
+          "per_drug_scc": 0.3166263283161819,
+          "per_drug_pcc": 0.35475576699628564,
+          "global_rmse": 0.07677802367902745,
+          "global_r2": 0.6851461669550677,
+          "per_cell_ndcg5": 0.9062353108026409,
+          "centered_ndcg5": 0.6938293071821198,
+          "personalized_hit5": 0.25109489051094896
+        },
+        "p1_lco_s1_f2": {
+          "per_drug_scc": 0.3603450731818175,
+          "per_drug_pcc": 0.38178714612738757,
+          "global_rmse": 0.08449943598540885,
+          "global_r2": 0.6805853329597665,
+          "per_cell_ndcg5": 0.9014592628445083,
+          "centered_ndcg5": 0.6654932571841854,
+          "personalized_hit5": 0.23999999999999994
+        },
+        "p1_lco_s1_f3": {
+          "per_drug_scc": 0.37153564432139397,
+          "per_drug_pcc": 0.4048481388394068,
+          "global_rmse": 0.07788993922355504,
+          "global_r2": 0.6919912438775269,
+          "per_cell_ndcg5": 0.8993248351779591,
+          "centered_ndcg5": 0.6697311713774016,
+          "personalized_hit5": 0.2348993288590604
+        },
+        "p1_lco_s1_f4": {
+          "per_drug_scc": 0.31431831877744953,
+          "per_drug_pcc": 0.336380558745991,
+          "global_rmse": 0.08088123807069492,
+          "global_r2": 0.6636013100109085,
+          "per_cell_ndcg5": 0.8893054973100272,
+          "centered_ndcg5": 0.679961614429436,
+          "personalized_hit5": 0.23972602739726026
+        },
+        "p1_lco_s2_f0": {
+          "per_drug_scc": 0.35919666411276996,
+          "per_drug_pcc": 0.39306906279915216,
+          "global_rmse": 0.08220124701824953,
+          "global_r2": 0.6792992460759562,
+          "per_cell_ndcg5": 0.8990523524446089,
+          "centered_ndcg5": 0.6764153847364808,
+          "personalized_hit5": 0.2527777777777778
+        },
+        "p1_lco_s2_f1": {
+          "per_drug_scc": 0.329296484248237,
+          "per_drug_pcc": 0.3590321174408269,
+          "global_rmse": 0.07715893231098507,
+          "global_r2": 0.6736719599585161,
+          "per_cell_ndcg5": 0.9046135029541179,
+          "centered_ndcg5": 0.6697195270709508,
+          "personalized_hit5": 0.22602739726027396
+        },
+        "p1_lco_s2_f2": {
+          "per_drug_scc": 0.3125570745660123,
+          "per_drug_pcc": 0.3442369657380131,
+          "global_rmse": 0.07983763372020314,
+          "global_r2": 0.6634703663890348,
+          "per_cell_ndcg5": 0.8935732159193212,
+          "centered_ndcg5": 0.6452269186689824,
+          "personalized_hit5": 0.21690140845070421
+        },
+        "p1_lco_s2_f3": {
+          "per_drug_scc": 0.3724210920466006,
+          "per_drug_pcc": 0.3923140362095924,
+          "global_rmse": 0.08078316705468482,
+          "global_r2": 0.6893079702947474,
+          "per_cell_ndcg5": 0.8968499981480706,
+          "centered_ndcg5": 0.6878553921292904,
+          "personalized_hit5": 0.25985401459854013
+        },
+        "p1_lco_s2_f4": {
+          "per_drug_scc": 0.3659431735131993,
+          "per_drug_pcc": 0.3886738616324557,
+          "global_rmse": 0.0814325339375606,
+          "global_r2": 0.6865583699966205,
+          "per_cell_ndcg5": 0.8907447769324965,
+          "centered_ndcg5": 0.6771233704296099,
+          "personalized_hit5": 0.2410958904109589
+        }
+      }
+    },
+    "T_Tab_PerDrugLGBM": {
+      "stage": 3,
+      "mean": {
+        "per_drug_scc": 0.33137320162312117,
+        "per_drug_pcc": 0.3595150476674945,
+        "global_rmse": 0.0812434390416216,
+        "global_r2": 0.6707454512247126,
+        "per_cell_ndcg5": 0.8965034913624746,
+        "centered_ndcg5": 0.6675344333478127,
+        "personalized_hit5": 0.23421737542513643
+      },
+      "sd": {
+        "per_drug_scc": 0.026208922780799507,
+        "per_drug_pcc": 0.021525805874606493,
+        "global_rmse": 0.0021391611405953688,
+        "global_r2": 0.009084915920578533,
+        "per_cell_ndcg5": 0.005346098771591654,
+        "centered_ndcg5": 0.008670456320502867,
+        "personalized_hit5": 0.01507645997994749
+      },
+      "per_fold": {
+        "p1_lco_s0_f0": {
+          "per_drug_scc": 0.36076848938499884,
+          "per_drug_pcc": 0.37258144387806696,
+          "global_rmse": 0.08206403232085527,
+          "global_r2": 0.6755073317832978,
+          "per_cell_ndcg5": 0.8981414424313839,
+          "centered_ndcg5": 0.679455557365725,
+          "personalized_hit5": 0.26153846153846155
+        },
+        "p1_lco_s0_f1": {
+          "per_drug_scc": 0.2970143260776441,
+          "per_drug_pcc": 0.3331637021263367,
+          "global_rmse": 0.08000187090490363,
+          "global_r2": 0.6547024570016824,
+          "per_cell_ndcg5": 0.8999508712821698,
+          "centered_ndcg5": 0.6670238951904656,
+          "personalized_hit5": 0.22595419847328246
+        },
+        "p1_lco_s0_f2": {
+          "per_drug_scc": 0.3201824250407702,
+          "per_drug_pcc": 0.35658269963426253,
+          "global_rmse": 0.08061512401057633,
+          "global_r2": 0.6713140347818575,
+          "per_cell_ndcg5": 0.8851104044320501,
+          "centered_ndcg5": 0.6559965183192117,
+          "personalized_hit5": 0.2119205298013245
+        },
+        "p1_lco_s0_f3": {
+          "per_drug_scc": 0.3312458198965285,
+          "per_drug_pcc": 0.35982961836472793,
+          "global_rmse": 0.08224340698222504,
+          "global_r2": 0.6759447201536188,
+          "per_cell_ndcg5": 0.8993592533813254,
+          "centered_ndcg5": 0.6626748421306435,
+          "personalized_hit5": 0.2201438848920863
+        },
+        "p1_lco_s0_f4": {
+          "per_drug_scc": 0.34392981292618147,
+          "per_drug_pcc": 0.37181418629514157,
+          "global_rmse": 0.08156084717272241,
+          "global_r2": 0.672467544189023,
+          "per_cell_ndcg5": 0.8939566273363878,
+          "centered_ndcg5": 0.674444856195956,
+          "personalized_hit5": 0.247682119205298
+        },
+        "p1_lco_s1_f0": {
+          "per_drug_scc": 0.35609027754298894,
+          "per_drug_pcc": 0.37523871817738347,
+          "global_rmse": 0.08198053509006228,
+          "global_r2": 0.6673513472048039,
+          "per_cell_ndcg5": 0.8943016407595434,
+          "centered_ndcg5": 0.6713803772807786,
+          "personalized_hit5": 0.23243243243243242
+        },
+        "p1_lco_s1_f1": {
+          "per_drug_scc": 0.3106268157704437,
+          "per_drug_pcc": 0.3454917373310058,
+          "global_rmse": 0.07757559779218015,
+          "global_r2": 0.678570754497553,
+          "per_cell_ndcg5": 0.9024727691597864,
+          "centered_ndcg5": 0.6809674545577207,
+          "personalized_hit5": 0.2423357664233577
+        },
+        "p1_lco_s1_f2": {
+          "per_drug_scc": 0.33183157684672737,
+          "per_drug_pcc": 0.36039707117680714,
+          "global_rmse": 0.0857931946225367,
+          "global_r2": 0.670729431547906,
+          "per_cell_ndcg5": 0.9035204550953233,
+          "centered_ndcg5": 0.6484662321488653,
+          "personalized_hit5": 0.21185185185185185
+        },
+        "p1_lco_s1_f3": {
+          "per_drug_scc": 0.3732834809422026,
+          "per_drug_pcc": 0.39786860494788256,
+          "global_rmse": 0.07851595309121975,
+          "global_r2": 0.6870203167425364,
+          "per_cell_ndcg5": 0.8983441990687284,
+          "centered_ndcg5": 0.6712950075236946,
+          "personalized_hit5": 0.2295302013422819
+        },
+        "p1_lco_s1_f4": {
+          "per_drug_scc": 0.28540160008137455,
+          "per_drug_pcc": 0.31641315146633747,
+          "global_rmse": 0.08201463126504921,
+          "global_r2": 0.6541073065180445,
+          "per_cell_ndcg5": 0.8889504569710189,
+          "centered_ndcg5": 0.6765052531134611,
+          "personalized_hit5": 0.24931506849315072
+        },
+        "p1_lco_s2_f0": {
+          "per_drug_scc": 0.3437702783372346,
+          "per_drug_pcc": 0.37567530239268176,
+          "global_rmse": 0.08346143410531517,
+          "global_r2": 0.66939086092229,
+          "per_cell_ndcg5": 0.8991077006521336,
+          "centered_ndcg5": 0.6654102022730911,
+          "personalized_hit5": 0.23750000000000002
+        },
+        "p1_lco_s2_f1": {
+          "per_drug_scc": 0.3007977435536203,
+          "per_drug_pcc": 0.33851231988301217,
+          "global_rmse": 0.07858355936195939,
+          "global_r2": 0.6615103721810659,
+          "per_cell_ndcg5": 0.9035993106968601,
+          "centered_ndcg5": 0.6654228569955001,
+          "personalized_hit5": 0.2191780821917808
+        },
+        "p1_lco_s2_f2": {
+          "per_drug_scc": 0.3121012635459461,
+          "per_drug_pcc": 0.33790333511948284,
+          "global_rmse": 0.07950434814160386,
+          "global_r2": 0.6662742161305142,
+          "per_cell_ndcg5": 0.8959119025025994,
+          "centered_ndcg5": 0.6611591180651842,
+          "personalized_hit5": 0.22957746478873237
+        },
+        "p1_lco_s2_f3": {
+          "per_drug_scc": 0.3583027324606811,
+          "per_drug_pcc": 0.3756514525354491,
+          "global_rmse": 0.08255920366160069,
+          "global_r2": 0.6754965249536955,
+          "per_cell_ndcg5": 0.8923344515633955,
+          "centered_ndcg5": 0.6664136861854656,
+          "personalized_hit5": 0.24087591240875914
+        },
+        "p1_lco_s2_f4": {
+          "per_drug_scc": 0.3452513819394758,
+          "per_drug_pcc": 0.3756023716838388,
+          "global_rmse": 0.08217784710151403,
+          "global_r2": 0.6807945497628005,
+          "per_cell_ndcg5": 0.8924908851044142,
+          "centered_ndcg5": 0.6664006428714284,
+          "personalized_hit5": 0.2534246575342466
+        }
+      }
+    },
+    "T_Tab_PerDrugElasticNet": {
+      "stage": 3,
+      "mean": {
+        "per_drug_scc": 0.2229264765741939,
+        "per_drug_pcc": 0.246931760534544,
+        "global_rmse": 0.1011945260354301,
+        "global_r2": 0.48843761800870494,
+        "per_cell_ndcg5": 0.838975668449862,
+        "centered_ndcg5": 0.6003767829301683,
+        "personalized_hit5": 0.1815709513376066
+      },
+      "sd": {
+        "per_drug_scc": 0.020523571483968227,
+        "per_drug_pcc": 0.021016588054078352,
+        "global_rmse": 0.0019422827002972395,
+        "global_r2": 0.029057502560349766,
+        "per_cell_ndcg5": 0.0060319936955289845,
+        "centered_ndcg5": 0.016284227969431853,
+        "personalized_hit5": 0.018629305644324506
+      },
+      "per_fold": {
+        "p1_lco_s0_f0": {
+          "per_drug_scc": 0.24917262676539065,
+          "per_drug_pcc": 0.26460088488083555,
+          "global_rmse": 0.1020513112901272,
+          "global_r2": 0.49819340821607794,
+          "per_cell_ndcg5": 0.8425411383142211,
+          "centered_ndcg5": 0.6016078794258334,
+          "personalized_hit5": 0.1916083916083916
+        },
+        "p1_lco_s0_f1": {
+          "per_drug_scc": 0.19520990124426754,
+          "per_drug_pcc": 0.22031832516467292,
+          "global_rmse": 0.10121724567313416,
+          "global_r2": 0.4472837521492812,
+          "per_cell_ndcg5": 0.8356111117016933,
+          "centered_ndcg5": 0.6042717061715652,
+          "personalized_hit5": 0.1816793893129771
+        },
+        "p1_lco_s0_f2": {
+          "per_drug_scc": 0.22427756425196396,
+          "per_drug_pcc": 0.25026646298986616,
+          "global_rmse": 0.09876651080760361,
+          "global_r2": 0.5066359161949588,
+          "per_cell_ndcg5": 0.8289750665936018,
+          "centered_ndcg5": 0.5993169487630431,
+          "personalized_hit5": 0.17615894039735094
+        },
+        "p1_lco_s0_f3": {
+          "per_drug_scc": 0.23654882829540996,
+          "per_drug_pcc": 0.2576499993847735,
+          "global_rmse": 0.10268685598213938,
+          "global_r2": 0.49481943995069655,
+          "per_cell_ndcg5": 0.849493034132369,
+          "centered_ndcg5": 0.5841472971241761,
+          "personalized_hit5": 0.16402877697841728
+        },
+        "p1_lco_s0_f4": {
+          "per_drug_scc": 0.24303051596841543,
+          "per_drug_pcc": 0.27393602301663267,
+          "global_rmse": 0.0995816421070688,
+          "global_r2": 0.5117419050349397,
+          "per_cell_ndcg5": 0.8357224910737976,
+          "centered_ndcg5": 0.6118332571210324,
+          "personalized_hit5": 0.20662251655629138
+        },
+        "p1_lco_s1_f0": {
+          "per_drug_scc": 0.23319012655850635,
+          "per_drug_pcc": 0.2554589706395488,
+          "global_rmse": 0.10209152300008188,
+          "global_r2": 0.48412600364461533,
+          "per_cell_ndcg5": 0.8486296194806717,
+          "centered_ndcg5": 0.6238767582505671,
+          "personalized_hit5": 0.19324324324324324
+        },
+        "p1_lco_s1_f1": {
+          "per_drug_scc": 0.20115174675361835,
+          "per_drug_pcc": 0.22053947561478193,
+          "global_rmse": 0.10002387428347925,
+          "global_r2": 0.4656295038881969,
+          "per_cell_ndcg5": 0.8427441808607731,
+          "centered_ndcg5": 0.6103974212892962,
+          "personalized_hit5": 0.17372262773722624
+        },
+        "p1_lco_s1_f2": {
+          "per_drug_scc": 0.22930034614644124,
+          "per_drug_pcc": 0.25353201223983723,
+          "global_rmse": 0.10347285535775808,
+          "global_r2": 0.5210390555126384,
+          "per_cell_ndcg5": 0.8326418501914747,
+          "centered_ndcg5": 0.5820635433905672,
+          "personalized_hit5": 0.16888888888888887
+        },
+        "p1_lco_s1_f3": {
+          "per_drug_scc": 0.2417610368465588,
+          "per_drug_pcc": 0.26777619568306504,
+          "global_rmse": 0.09778784037557056,
+          "global_r2": 0.5145214537414022,
+          "per_cell_ndcg5": 0.837825393662234,
+          "centered_ndcg5": 0.5930369035368641,
+          "personalized_hit5": 0.17315436241610738
+        },
+        "p1_lco_s1_f4": {
+          "per_drug_scc": 0.18976294978752697,
+          "per_drug_pcc": 0.21333781563436374,
+          "global_rmse": 0.10376929874646082,
+          "global_r2": 0.4462720078098731,
+          "per_cell_ndcg5": 0.8313804460892984,
+          "centered_ndcg5": 0.5915285836089464,
+          "personalized_hit5": 0.16575342465753423
+        },
+        "p1_lco_s2_f0": {
+          "per_drug_scc": 0.2231959715992817,
+          "per_drug_pcc": 0.24816027611964012,
+          "global_rmse": 0.10341687861796206,
+          "global_r2": 0.49239484957900514,
+          "per_cell_ndcg5": 0.8375034983069095,
+          "centered_ndcg5": 0.6041363120430769,
+          "personalized_hit5": 0.19583333333333336
+        },
+        "p1_lco_s2_f1": {
+          "per_drug_scc": 0.21454793690249063,
+          "per_drug_pcc": 0.23734599098122922,
+          "global_rmse": 0.09952046303019095,
+          "global_r2": 0.4571163658347024,
+          "per_cell_ndcg5": 0.8380847454568205,
+          "centered_ndcg5": 0.5922979656016274,
+          "personalized_hit5": 0.15890410958904108
+        },
+        "p1_lco_s2_f2": {
+          "per_drug_scc": 0.1887292339018467,
+          "per_drug_pcc": 0.21233215628932173,
+          "global_rmse": 0.10209470856422642,
+          "global_r2": 0.44968105096567634,
+          "per_cell_ndcg5": 0.8368506301583266,
+          "centered_ndcg5": 0.5752701348645495,
+          "personalized_hit5": 0.15633802816901404
+        },
+        "p1_lco_s2_f3": {
+          "per_drug_scc": 0.24529669263632917,
+          "per_drug_pcc": 0.2684901579517421,
+          "global_rmse": 0.10255561524039516,
+          "global_r2": 0.499265805162907,
+          "per_cell_ndcg5": 0.8408193315726741,
+          "centered_ndcg5": 0.5937294787973177,
+          "personalized_hit5": 0.19708029197080293
+        },
+        "p1_lco_s2_f4": {
+          "per_drug_scc": 0.22872167095486057,
+          "per_drug_pcc": 0.26023166142784915,
+          "global_rmse": 0.09888126745525311,
+          "global_r2": 0.5378437524456035,
+          "per_cell_ndcg5": 0.845812489153064,
+          "centered_ndcg5": 0.6381375539640629,
+          "personalized_hit5": 0.22054794520547946
+        }
+      }
+    },
+    "T_Neural_t_priv_full": {
+      "stage": 3,
+      "mean": {
+        "per_drug_scc": 0.3062086724854254,
+        "per_drug_pcc": 0.3287221187247027,
+        "global_rmse": 0.08479824723734912,
+        "global_r2": 0.6412348532435186,
+        "per_cell_ndcg5": 0.8879910710039687,
+        "centered_ndcg5": 0.6230330938464774,
+        "personalized_hit5": 0.23255716415202926
+      },
+      "sd": {
+        "per_drug_scc": 0.021987560775809805,
+        "per_drug_pcc": 0.02075677446818836,
+        "global_rmse": 0.0021090593348701693,
+        "global_r2": 0.011499677572482684,
+        "per_cell_ndcg5": 0.005634604274987986,
+        "centered_ndcg5": 0.012951694482560372,
+        "personalized_hit5": 0.017030946293356664
+      },
+      "per_fold": {
+        "p1_lco_s0_f0": {
+          "per_drug_scc": 0.31290763707799274,
+          "per_drug_pcc": 0.33066429803065805,
+          "global_rmse": 0.08652721050453657,
+          "global_r2": 0.6392514542873304,
+          "per_cell_ndcg5": 0.8894895402449592,
+          "centered_ndcg5": 0.6169293397353346,
+          "personalized_hit5": 0.23216783216783218
+        },
+        "p1_lco_s0_f1": {
+          "per_drug_scc": 0.27806404266860413,
+          "per_drug_pcc": 0.30463618665286274,
+          "global_rmse": 0.08380046816482573,
+          "global_r2": 0.6211336002351691,
+          "per_cell_ndcg5": 0.8929468580664227,
+          "centered_ndcg5": 0.615495759969744,
+          "personalized_hit5": 0.2091603053435115
+        },
+        "p1_lco_s0_f2": {
+          "per_drug_scc": 0.27886064034433683,
+          "per_drug_pcc": 0.31440320306974484,
+          "global_rmse": 0.08375852757009787,
+          "global_r2": 0.6451815653393023,
+          "per_cell_ndcg5": 0.8811959208566152,
+          "centered_ndcg5": 0.6285593910105327,
+          "personalized_hit5": 0.2344370860927152
+        },
+        "p1_lco_s0_f3": {
+          "per_drug_scc": 0.31203975062574957,
+          "per_drug_pcc": 0.34013153785200456,
+          "global_rmse": 0.08551825506911247,
+          "global_r2": 0.6496238165341657,
+          "per_cell_ndcg5": 0.8859799507584247,
+          "centered_ndcg5": 0.5937940470837093,
+          "personalized_hit5": 0.21007194244604316
+        },
+        "p1_lco_s0_f4": {
+          "per_drug_scc": 0.32035036934021555,
+          "per_drug_pcc": 0.34120288033684154,
+          "global_rmse": 0.08599530862318654,
+          "global_r2": 0.63588346259715,
+          "per_cell_ndcg5": 0.8847902866074315,
+          "centered_ndcg5": 0.6141132726393803,
+          "personalized_hit5": 0.23576158940397346
+        },
+        "p1_lco_s1_f0": {
+          "per_drug_scc": 0.3235302220653606,
+          "per_drug_pcc": 0.338321606571679,
+          "global_rmse": 0.0854502100605107,
+          "global_r2": 0.6385980088530918,
+          "per_cell_ndcg5": 0.8882250454792947,
+          "centered_ndcg5": 0.6251510645351469,
+          "personalized_hit5": 0.24864864864864863
+        },
+        "p1_lco_s1_f1": {
+          "per_drug_scc": 0.29492456467122863,
+          "per_drug_pcc": 0.32260721353145694,
+          "global_rmse": 0.08117001190701902,
+          "global_r2": 0.648094263535152,
+          "per_cell_ndcg5": 0.8968509846264241,
+          "centered_ndcg5": 0.6448077228746432,
+          "personalized_hit5": 0.2423357664233577
+        },
+        "p1_lco_s1_f2": {
+          "per_drug_scc": 0.3082748202056587,
+          "per_drug_pcc": 0.31920970408070015,
+          "global_rmse": 0.08901638101542371,
+          "global_r2": 0.645523783163664,
+          "per_cell_ndcg5": 0.8915002341868334,
+          "centered_ndcg5": 0.6183686995217722,
+          "personalized_hit5": 0.21185185185185187
+        },
+        "p1_lco_s1_f3": {
+          "per_drug_scc": 0.3428534978680284,
+          "per_drug_pcc": 0.36597449390307535,
+          "global_rmse": 0.08204205476425619,
+          "global_r2": 0.6582776450248661,
+          "per_cell_ndcg5": 0.8918557325238092,
+          "centered_ndcg5": 0.6343454500447643,
+          "personalized_hit5": 0.24697986577181205
+        },
+        "p1_lco_s1_f4": {
+          "per_drug_scc": 0.29728234980239177,
+          "per_drug_pcc": 0.32231639842495835,
+          "global_rmse": 0.0837591076653568,
+          "global_r2": 0.6392363279977837,
+          "per_cell_ndcg5": 0.8790561123648897,
+          "centered_ndcg5": 0.6433880377366865,
+          "personalized_hit5": 0.2671232876712329
+        },
+        "p1_lco_s2_f0": {
+          "per_drug_scc": 0.3265321732933347,
+          "per_drug_pcc": 0.35272509184401124,
+          "global_rmse": 0.08686117788457715,
+          "global_r2": 0.6419080173857761,
+          "per_cell_ndcg5": 0.8940575229672623,
+          "centered_ndcg5": 0.6296532312642991,
+          "personalized_hit5": 0.24722222222222223
+        },
+        "p1_lco_s2_f1": {
+          "per_drug_scc": 0.3068639494360527,
+          "per_drug_pcc": 0.3240512185013863,
+          "global_rmse": 0.08171544208896435,
+          "global_r2": 0.6339922824640227,
+          "per_cell_ndcg5": 0.8932902794450159,
+          "centered_ndcg5": 0.6305911506391276,
+          "personalized_hit5": 0.2191780821917808
+        },
+        "p1_lco_s2_f2": {
+          "per_drug_scc": 0.2586913162595397,
+          "per_drug_pcc": 0.2797556123822629,
+          "global_rmse": 0.08528112921194227,
+          "global_r2": 0.6160153319013033,
+          "per_cell_ndcg5": 0.886711183531726,
+          "centered_ndcg5": 0.6125507567778311,
+          "personalized_hit5": 0.21267605633802814
+        },
+        "p1_lco_s2_f3": {
+          "per_drug_scc": 0.3267721065990441,
+          "per_drug_pcc": 0.3463961204804504,
+          "global_rmse": 0.08530708504324361,
+          "global_r2": 0.6535356402516228,
+          "per_cell_ndcg5": 0.8859747468271368,
+          "centered_ndcg5": 0.6180788492224698,
+          "personalized_hit5": 0.2364963503649635
+        },
+        "p1_lco_s2_f4": {
+          "per_drug_scc": 0.30518264702384323,
+          "per_drug_pcc": 0.32843621520844823,
+          "global_rmse": 0.085771338987184,
+          "global_r2": 0.6522675990823774,
+          "per_cell_ndcg5": 0.8779416665732854,
+          "centered_ndcg5": 0.6196696346417212,
+          "personalized_hit5": 0.23424657534246576
+        }
+      }
+    },
+    "Ridge_FullGE": {
+      "stage": 2,
+      "mean": {
+        "per_drug_scc": 0.3259356513857571,
+        "per_drug_pcc": 0.3533828585533866,
+        "global_rmse": 0.08166469003513585,
+        "global_r2": 0.6672603145333587,
+        "per_cell_ndcg5": 0.8937481915242701
+      },
+      "sd": {
+        "per_drug_scc": 0.021525566500380806,
+        "per_drug_pcc": 0.020134872233675938,
+        "global_rmse": 0.002013588202409421,
+        "global_r2": 0.010513132464888301,
+        "per_cell_ndcg5": 0.0064245286856541165
+      },
+      "per_fold": {
+        "p1_lco_s0_f0": {
+          "per_drug_scc": 0.34543427166422425
+        },
+        "p1_lco_s0_f1": {
+          "per_drug_scc": 0.29936379975819427
+        },
+        "p1_lco_s0_f2": {
+          "per_drug_scc": 0.3153330064547604
+        },
+        "p1_lco_s0_f3": {
+          "per_drug_scc": 0.33274949663688247
+        },
+        "p1_lco_s0_f4": {
+          "per_drug_scc": 0.3446194837699521
+        },
+        "p1_lco_s1_f0": {
+          "per_drug_scc": 0.34064732675208426
+        },
+        "p1_lco_s1_f1": {
+          "per_drug_scc": 0.2889210975932214
+        },
+        "p1_lco_s1_f2": {
+          "per_drug_scc": 0.33133823139013574
+        },
+        "p1_lco_s1_f3": {
+          "per_drug_scc": 0.34147468275524845
+        },
+        "p1_lco_s1_f4": {
+          "per_drug_scc": 0.2994073917664904
+        },
+        "p1_lco_s2_f0": {
+          "per_drug_scc": 0.33498851555077286
+        },
+        "p1_lco_s2_f1": {
+          "per_drug_scc": 0.32675102742815504
+        },
+        "p1_lco_s2_f2": {
+          "per_drug_scc": 0.291106566740977
+        },
+        "p1_lco_s2_f3": {
+          "per_drug_scc": 0.3517914667432644
+        },
+        "p1_lco_s2_f4": {
+          "per_drug_scc": 0.34510840578199364
+        }
+      }
+    },
+    "S2_L1000_978__Ridge": {
+      "stage": 2,
+      "mean": {
+        "per_drug_scc": 0.3024464116598519,
+        "per_drug_pcc": 0.3351916564472944,
+        "global_rmse": 0.0824580283089202,
+        "global_r2": 0.6607493796003412,
+        "per_cell_ndcg5": 0.8922011857534676
+      },
+      "sd": {
+        "per_drug_scc": 0.023713254819915045,
+        "per_drug_pcc": 0.02072105847372999,
+        "global_rmse": 0.002136833284934823,
+        "global_r2": 0.011925911485510806,
+        "per_cell_ndcg5": 0.00506957249487049
+      },
+      "per_fold": {
+        "p1_lco_s0_f0": {
+          "per_drug_scc": 0.3271464071912876
+        },
+        "p1_lco_s0_f1": {
+          "per_drug_scc": 0.28206687225409544
+        },
+        "p1_lco_s0_f2": {
+          "per_drug_scc": 0.28583999169489666
+        },
+        "p1_lco_s0_f3": {
+          "per_drug_scc": 0.291969570567853
+        },
+        "p1_lco_s0_f4": {
+          "per_drug_scc": 0.3257879551672318
+        },
+        "p1_lco_s1_f0": {
+          "per_drug_scc": 0.3156133322831177
+        },
+        "p1_lco_s1_f1": {
+          "per_drug_scc": 0.2779697463184338
+        },
+        "p1_lco_s1_f2": {
+          "per_drug_scc": 0.32011804126261095
+        },
+        "p1_lco_s1_f3": {
+          "per_drug_scc": 0.3160747991550119
+        },
+        "p1_lco_s1_f4": {
+          "per_drug_scc": 0.27135892308544773
+        },
+        "p1_lco_s2_f0": {
+          "per_drug_scc": 0.3024012352551332
+        },
+        "p1_lco_s2_f1": {
+          "per_drug_scc": 0.3135245930510856
+        },
+        "p1_lco_s2_f2": {
+          "per_drug_scc": 0.2536939408556439
+        },
+        "p1_lco_s2_f3": {
+          "per_drug_scc": 0.32946110778792037
+        },
+        "p1_lco_s2_f4": {
+          "per_drug_scc": 0.3236696589680085
+        }
+      }
+    },
+    "ElasticNet_TopGenes": {
+      "stage": 2,
+      "mean": {
+        "per_drug_scc": 0.2900526964926437,
+        "per_drug_pcc": 0.3289765314866467,
+        "global_rmse": 0.08291308406232725,
+        "global_r2": 0.6570905366950559,
+        "per_cell_ndcg5": 0.8848362654366367
+      },
+      "sd": {
+        "per_drug_scc": 0.017904980980613966,
+        "per_drug_pcc": 0.015870855738228745,
+        "global_rmse": 0.002203838407122721,
+        "global_r2": 0.00895451517083856,
+        "per_cell_ndcg5": 0.0048845076688628685
+      },
+      "per_fold": {
+        "p1_lco_s0_f0": {
+          "per_drug_scc": 0.3122846526650914
+        },
+        "p1_lco_s0_f1": {
+          "per_drug_scc": 0.27607532305882115
+        },
+        "p1_lco_s0_f2": {
+          "per_drug_scc": 0.26859090939043023
+        },
+        "p1_lco_s0_f3": {
+          "per_drug_scc": 0.28942636291988033
+        },
+        "p1_lco_s0_f4": {
+          "per_drug_scc": 0.29849888092071675
+        },
+        "p1_lco_s1_f0": {
+          "per_drug_scc": 0.3012432809039615
+        },
+        "p1_lco_s1_f1": {
+          "per_drug_scc": 0.2818178036679678
+        },
+        "p1_lco_s1_f2": {
+          "per_drug_scc": 0.29677530434027005
+        },
+        "p1_lco_s1_f3": {
+          "per_drug_scc": 0.31017934760179056
+        },
+        "p1_lco_s1_f4": {
+          "per_drug_scc": 0.2535894465922385
+        },
+        "p1_lco_s2_f0": {
+          "per_drug_scc": 0.2980229845622657
+        },
+        "p1_lco_s2_f1": {
+          "per_drug_scc": 0.2769195989902536
+        },
+        "p1_lco_s2_f2": {
+          "per_drug_scc": 0.27204887792724286
+        },
+        "p1_lco_s2_f3": {
+          "per_drug_scc": 0.3151851567522941
+        },
+        "p1_lco_s2_f4": {
+          "per_drug_scc": 0.3001325170964309
+        }
+      }
+    },
+    "LightGBM_FullOmics": {
+      "stage": 2,
+      "mean": {
+        "per_drug_scc": 0.2310818429390353,
+        "per_drug_pcc": 0.2728661707786738,
+        "global_rmse": 0.08343280655634347,
+        "global_r2": 0.652831257888451,
+        "per_cell_ndcg5": 0.8939144202793268
+      },
+      "sd": {
+        "per_drug_scc": 0.019163962978212032,
+        "per_drug_pcc": 0.017174974856376157,
+        "global_rmse": 0.002149029283701689,
+        "global_r2": 0.005643828435424754,
+        "per_cell_ndcg5": 0.004884312013758863
+      },
+      "per_fold": {
+        "p1_lco_s0_f0": {
+          "per_drug_scc": 0.24792494414930766
+        },
+        "p1_lco_s0_f1": {
+          "per_drug_scc": 0.2263683142226893
+        },
+        "p1_lco_s0_f2": {
+          "per_drug_scc": 0.2327177302078829
+        },
+        "p1_lco_s0_f3": {
+          "per_drug_scc": 0.203655955542596
+        },
+        "p1_lco_s0_f4": {
+          "per_drug_scc": 0.24546462456974785
+        },
+        "p1_lco_s1_f0": {
+          "per_drug_scc": 0.2561012024223989
+        },
+        "p1_lco_s1_f1": {
+          "per_drug_scc": 0.1855109874267323
+        },
+        "p1_lco_s1_f2": {
+          "per_drug_scc": 0.235600397484008
+        },
+        "p1_lco_s1_f3": {
+          "per_drug_scc": 0.22460565901656043
+        },
+        "p1_lco_s1_f4": {
+          "per_drug_scc": 0.21613074649871455
+        },
+        "p1_lco_s2_f0": {
+          "per_drug_scc": 0.24812284609073018
+        },
+        "p1_lco_s2_f1": {
+          "per_drug_scc": 0.22061354010824158
+        },
+        "p1_lco_s2_f2": {
+          "per_drug_scc": 0.23155522491265024
+        },
+        "p1_lco_s2_f3": {
+          "per_drug_scc": 0.24121571247853374
+        },
+        "p1_lco_s2_f4": {
+          "per_drug_scc": 0.25063975895473534
+        }
+      }
+    },
+    "Naive_LineageDrugMean": {
+      "stage": 2,
+      "mean": {
+        "per_drug_scc": 0.2487930008619985,
+        "per_drug_pcc": 0.2906948604561857,
+        "global_rmse": 0.085307260178708,
+        "global_r2": 0.6370316024487718,
+        "per_cell_ndcg5": 0.8905269493307905
+      },
+      "sd": {
+        "per_drug_scc": 0.02678361834154631,
+        "per_drug_pcc": 0.026979430612597485,
+        "global_rmse": 0.0024505179342346898,
+        "global_r2": 0.009914921144842548,
+        "per_cell_ndcg5": 0.004339180460884531
+      },
+      "per_fold": {
+        "p1_lco_s0_f0": {
+          "per_drug_scc": 0.27232498358757823
+        },
+        "p1_lco_s0_f1": {
+          "per_drug_scc": 0.23100133992335015
+        },
+        "p1_lco_s0_f2": {
+          "per_drug_scc": 0.2091207392308694
+        },
+        "p1_lco_s0_f3": {
+          "per_drug_scc": 0.2403439855866832
+        },
+        "p1_lco_s0_f4": {
+          "per_drug_scc": 0.2550178070296939
+        },
+        "p1_lco_s1_f0": {
+          "per_drug_scc": 0.2509689591905224
+        },
+        "p1_lco_s1_f1": {
+          "per_drug_scc": 0.23130982173222642
+        },
+        "p1_lco_s1_f2": {
+          "per_drug_scc": 0.2658153502819347
+        },
+        "p1_lco_s1_f3": {
+          "per_drug_scc": 0.2984946823176182
+        },
+        "p1_lco_s1_f4": {
+          "per_drug_scc": 0.20600813143491495
+        },
+        "p1_lco_s2_f0": {
+          "per_drug_scc": 0.2911762518236259
+        },
+        "p1_lco_s2_f1": {
+          "per_drug_scc": 0.2219102746746001
+        },
+        "p1_lco_s2_f2": {
+          "per_drug_scc": 0.25212996285684797
+        },
+        "p1_lco_s2_f3": {
+          "per_drug_scc": 0.24998149173074746
+        },
+        "p1_lco_s2_f4": {
+          "per_drug_scc": 0.2562912315287637
+        }
+      }
+    },
+    "S0_DNA_Only__MLP_Scratch": {
+      "stage": 2,
+      "mean": {
+        "per_drug_scc": 0.1551417612771502,
+        "per_drug_pcc": 0.18660378822915596,
+        "global_rmse": 0.08963354739920029,
+        "global_r2": 0.599165992426482,
+        "per_cell_ndcg5": 0.8877976250739609
+      },
+      "sd": {
+        "per_drug_scc": 0.027054620878372605,
+        "per_drug_pcc": 0.029874076051819066,
+        "global_rmse": 0.0022924408541672805,
+        "global_r2": 0.012778646474939903,
+        "per_cell_ndcg5": 0.0056134919697963526
+      },
+      "per_fold": {
+        "p1_lco_s0_f0": {
+          "per_drug_scc": 0.1603519807555379
+        },
+        "p1_lco_s0_f1": {
+          "per_drug_scc": 0.12537072773443148
+        },
+        "p1_lco_s0_f2": {
+          "per_drug_scc": 0.12220488117722678
+        },
+        "p1_lco_s0_f3": {
+          "per_drug_scc": 0.16990931182004645
+        },
+        "p1_lco_s0_f4": {
+          "per_drug_scc": 0.17040649182796608
+        },
+        "p1_lco_s1_f0": {
+          "per_drug_scc": 0.19718374124088153
+        },
+        "p1_lco_s1_f1": {
+          "per_drug_scc": 0.13704569675368194
+        },
+        "p1_lco_s1_f2": {
+          "per_drug_scc": 0.1828967872566925
+        },
+        "p1_lco_s1_f3": {
+          "per_drug_scc": 0.18979304037752898
+        },
+        "p1_lco_s1_f4": {
+          "per_drug_scc": 0.12018390747808949
+        },
+        "p1_lco_s2_f0": {
+          "per_drug_scc": 0.15315819766843075
+        },
+        "p1_lco_s2_f1": {
+          "per_drug_scc": 0.1443930544041742
+        },
+        "p1_lco_s2_f2": {
+          "per_drug_scc": 0.11970475495327804
+        },
+        "p1_lco_s2_f3": {
+          "per_drug_scc": 0.1877655402273997
+        },
+        "p1_lco_s2_f4": {
+          "per_drug_scc": 0.14675830548188726
+        }
+      }
+    },
+    "S1_RNA_128_HVG__MLP_Scratch": {
+      "stage": 2,
+      "mean": {
+        "per_drug_scc": 0.20940343627291072,
+        "per_drug_pcc": 0.2450811566255372,
+        "global_rmse": 0.0864842228131938,
+        "global_r2": 0.626861736324584,
+        "per_cell_ndcg5": 0.8909673710738645
+      },
+      "sd": {
+        "per_drug_scc": 0.027958845732778577,
+        "per_drug_pcc": 0.025758368048325465,
+        "global_rmse": 0.002131036185688887,
+        "global_r2": 0.01039106388727505,
+        "per_cell_ndcg5": 0.005576833104111574
+      },
+      "per_fold": {
+        "p1_lco_s0_f0": {
+          "per_drug_scc": 0.23716133073238072
+        },
+        "p1_lco_s0_f1": {
+          "per_drug_scc": 0.16929555111452999
+        },
+        "p1_lco_s0_f2": {
+          "per_drug_scc": 0.17077476208617948
+        },
+        "p1_lco_s0_f3": {
+          "per_drug_scc": 0.2159033159263316
+        },
+        "p1_lco_s0_f4": {
+          "per_drug_scc": 0.22270399367790372
+        },
+        "p1_lco_s1_f0": {
+          "per_drug_scc": 0.24854633692871447
+        },
+        "p1_lco_s1_f1": {
+          "per_drug_scc": 0.18665125246739656
+        },
+        "p1_lco_s1_f2": {
+          "per_drug_scc": 0.22240396261661968
+        },
+        "p1_lco_s1_f3": {
+          "per_drug_scc": 0.24302473875036612
+        },
+        "p1_lco_s1_f4": {
+          "per_drug_scc": 0.1928087572910307
+        },
+        "p1_lco_s2_f0": {
+          "per_drug_scc": 0.1958317879658787
+        },
+        "p1_lco_s2_f1": {
+          "per_drug_scc": 0.1931695383607431
+        },
+        "p1_lco_s2_f2": {
+          "per_drug_scc": 0.17241191627343724
+        },
+        "p1_lco_s2_f3": {
+          "per_drug_scc": 0.24164297468446755
+        },
+        "p1_lco_s2_f4": {
+          "per_drug_scc": 0.22872132521768104
+        }
+      }
+    },
+    "Legacy_B0_Bilinear": {
+      "stage": 2,
+      "mean": {
+        "per_drug_scc": 0.15109970893434166,
+        "per_drug_pcc": 0.19451587788064667,
+        "global_rmse": 0.08959495694477315,
+        "global_r2": 0.5996216635366267,
+        "per_cell_ndcg5": 0.887857003230195
+      },
+      "sd": {
+        "per_drug_scc": 0.025824275118761626,
+        "per_drug_pcc": 0.02274186946657569,
+        "global_rmse": 0.0023724214744843936,
+        "global_r2": 0.009264371237132894,
+        "per_cell_ndcg5": 0.003982784092603603
+      },
+      "per_fold": {
+        "p1_lco_s0_f0": {
+          "per_drug_scc": 0.17998049525134624
+        },
+        "p1_lco_s0_f1": {
+          "per_drug_scc": 0.13782201608303382
+        },
+        "p1_lco_s0_f2": {
+          "per_drug_scc": 0.10013859897822434
+        },
+        "p1_lco_s0_f3": {
+          "per_drug_scc": 0.17913831114470377
+        },
+        "p1_lco_s0_f4": {
+          "per_drug_scc": 0.17383987501073977
+        },
+        "p1_lco_s1_f0": {
+          "per_drug_scc": 0.16427664928783106
+        },
+        "p1_lco_s1_f1": {
+          "per_drug_scc": 0.12193792237925385
+        },
+        "p1_lco_s1_f2": {
+          "per_drug_scc": 0.1668360779429141
+        },
+        "p1_lco_s1_f3": {
+          "per_drug_scc": 0.17414617525083495
+        },
+        "p1_lco_s1_f4": {
+          "per_drug_scc": 0.11988040326550778
+        },
+        "p1_lco_s2_f0": {
+          "per_drug_scc": 0.1523021328180524
+        },
+        "p1_lco_s2_f1": {
+          "per_drug_scc": 0.15567623390141108
+        },
+        "p1_lco_s2_f2": {
+          "per_drug_scc": 0.1286628425455229
+        },
+        "p1_lco_s2_f3": {
+          "per_drug_scc": 0.1791225754921353
+        },
+        "p1_lco_s2_f4": {
+          "per_drug_scc": 0.13273532466361296
+        }
+      }
+    },
+    "Legacy_T0_Multimodal": {
+      "stage": 2,
+      "mean": {
+        "per_drug_scc": 0.09633983877392648,
+        "per_drug_pcc": 0.14629840309473827,
+        "global_rmse": 0.09268428208462891,
+        "global_r2": 0.5716790038497161,
+        "per_cell_ndcg5": 0.8881987192049084
+      },
+      "sd": {
+        "per_drug_scc": 0.032227408366324276,
+        "per_drug_pcc": 0.024236438152614607,
+        "global_rmse": 0.0030099904690918714,
+        "global_r2": 0.009733426665812306,
+        "per_cell_ndcg5": 0.004082552114980308
+      },
+      "per_fold": {
+        "p1_lco_s0_f0": {
+          "per_drug_scc": 0.12670738447365318
+        },
+        "p1_lco_s0_f1": {
+          "per_drug_scc": 0.08417736287281265
+        },
+        "p1_lco_s0_f2": {
+          "per_drug_scc": 0.06137625523724177
+        },
+        "p1_lco_s0_f3": {
+          "per_drug_scc": 0.09953752162947793
+        },
+        "p1_lco_s0_f4": {
+          "per_drug_scc": 0.12048440318875647
+        },
+        "p1_lco_s1_f0": {
+          "per_drug_scc": 0.11713605411512011
+        },
+        "p1_lco_s1_f1": {
+          "per_drug_scc": 0.059456473325897805
+        },
+        "p1_lco_s1_f2": {
+          "per_drug_scc": 0.1074096547651819
+        },
+        "p1_lco_s1_f3": {
+          "per_drug_scc": 0.09753535833004638
+        },
+        "p1_lco_s1_f4": {
+          "per_drug_scc": 0.07733565231323608
+        },
+        "p1_lco_s2_f0": {
+          "per_drug_scc": 0.10004753374112504
+        },
+        "p1_lco_s2_f1": {
+          "per_drug_scc": 0.1308855785961744
+        },
+        "p1_lco_s2_f2": {
+          "per_drug_scc": 0.09371454789027324
+        },
+        "p1_lco_s2_f3": {
+          "per_drug_scc": 0.1474531088198833
+        },
+        "p1_lco_s2_f4": {
+          "per_drug_scc": 0.021840692310016823
+        }
+      }
+    }
+  },
+  "lto_9fold_table": {
+    "Super-Teacher": {
+      "stage": 3,
+      "mean": {
+        "per_drug_scc": 0.18489922801173916,
+        "per_drug_pcc": 0.20091922575820995,
+        "global_rmse": 0.07912057095621484,
+        "global_r2": 0.6430027553518506,
+        "per_cell_ndcg5": 0.8984517258383785,
+        "centered_ndcg5": 0.6602649528488467,
+        "personalized_hit5": 0.23232850156533436
+      },
+      "sd": {
+        "per_drug_scc": 0.07402276231825357,
+        "per_drug_pcc": 0.0759321047447801,
+        "global_rmse": 0.015649292556443383,
+        "global_r2": 0.04307808470990789,
+        "per_cell_ndcg5": 0.027238412515250502,
+        "centered_ndcg5": 0.05116485238547615,
+        "personalized_hit5": 0.050449796663703986
+      },
+      "per_fold": {
+        "p4_lto_s0_f0": {
+          "per_drug_scc": 0.19822716979641278,
+          "per_drug_pcc": 0.2146214789170292,
+          "global_rmse": 0.08015557021254677,
+          "global_r2": 0.622069677814127,
+          "per_cell_ndcg5": 0.86437582862235,
+          "centered_ndcg5": 0.7043046555853658,
+          "personalized_hit5": 0.2666666666666667
+        },
+        "p4_lto_s0_f1": {
+          "per_drug_scc": 0.17219375768694126,
+          "per_drug_pcc": 0.19366206272073694,
+          "global_rmse": 0.08059516501366713,
+          "global_r2": 0.5806827501172556,
+          "per_cell_ndcg5": 0.8869935682701622,
+          "centered_ndcg5": 0.6740243841941351,
+          "personalized_hit5": 0.21951219512195122
+        },
+        "p4_lto_s0_f2": {
+          "per_drug_scc": 0.1575073669869611,
+          "per_drug_pcc": 0.17410031301048234,
+          "global_rmse": 0.06496225906093585,
+          "global_r2": 0.7365463726057686,
+          "per_cell_ndcg5": 0.9324063920713934,
+          "centered_ndcg5": 0.6320450649893576,
+          "personalized_hit5": 0.2
+        },
+        "p4_lto_s0_f3": {
+          "per_drug_scc": 0.17118924417165188,
+          "per_drug_pcc": 0.18770804587350837,
+          "global_rmse": 0.07470376609593311,
+          "global_r2": 0.6527878984378466,
+          "per_cell_ndcg5": 0.9122401262996567,
+          "centered_ndcg5": 0.6313465129067177,
+          "personalized_hit5": 0.19999999999999998
+        },
+        "p4_lto_s0_f4": {
+          "per_drug_scc": 0.2305293093592663,
+          "per_drug_pcc": 0.23161572914568826,
+          "global_rmse": 0.08067948554651161,
+          "global_r2": 0.636869701009232,
+          "per_cell_ndcg5": 0.879467453189234,
+          "centered_ndcg5": 0.6288819682502502,
+          "personalized_hit5": 0.22828282828282825
+        },
+        "p4_lto_s0_f5": {
+          "per_drug_scc": 0.068017176105066,
+          "per_drug_pcc": 0.06090156908536879,
+          "global_rmse": 0.11500632892577535,
+          "global_r2": 0.6284607332750929,
+          "per_cell_ndcg5": 0.8817706391988684,
+          "centered_ndcg5": 0.5651085925613283,
+          "personalized_hit5": 0.18400000000000002
+        },
+        "p4_lto_s0_f6": {
+          "per_drug_scc": 0.31654232497540874,
+          "per_drug_pcc": 0.33962888694833315,
+          "global_rmse": 0.07200466111036696,
+          "global_r2": 0.6613694757120749,
+          "per_cell_ndcg5": 0.8988038880599091,
+          "centered_ndcg5": 0.6705760650672241,
+          "personalized_hit5": 0.25833333333333336
+        },
+        "p4_lto_s0_f7": {
+          "per_drug_scc": 0.2430827369673446,
+          "per_drug_pcc": 0.2539825289552913,
+          "global_rmse": 0.059876617973626464,
+          "global_r2": 0.65572206755458,
+          "per_cell_ndcg5": 0.947509391965287,
+          "centered_ndcg5": 0.7314169618928927,
+          "personalized_hit5": 0.19130434782608696
+        },
+        "p4_lto_s0_f8": {
+          "per_drug_scc": 0.1068039660566001,
+          "per_drug_pcc": 0.1520524171674516,
+          "global_rmse": 0.08410128466657038,
+          "global_r2": 0.6125161216406785,
+          "per_cell_ndcg5": 0.882498244868546,
+          "centered_ndcg5": 0.7046803701923485,
+          "personalized_hit5": 0.3428571428571428
+        }
+      }
+    },
+    "T_Tab_MultiViewRidge": {
+      "stage": 3,
+      "mean": {
+        "per_drug_scc": 0.18050184962239876,
+        "per_drug_pcc": 0.19385282169132054,
+        "global_rmse": 0.07956167498779429,
+        "global_r2": 0.6398782911387627,
+        "per_cell_ndcg5": 0.8969818619277101,
+        "centered_ndcg5": 0.6493292114594149,
+        "personalized_hit5": 0.2205491107511984
+      },
+      "sd": {
+        "per_drug_scc": 0.08163481177101703,
+        "per_drug_pcc": 0.08292105200308088,
+        "global_rmse": 0.01645064492237104,
+        "global_r2": 0.044373133289276945,
+        "per_cell_ndcg5": 0.02863987920830453,
+        "centered_ndcg5": 0.06193591754647696,
+        "personalized_hit5": 0.05376752624736327
+      },
+      "per_fold": {
+        "p4_lto_s0_f0": {
+          "per_drug_scc": 0.19004441365492633,
+          "per_drug_pcc": 0.20778981825966839,
+          "global_rmse": 0.07964643074893646,
+          "global_r2": 0.6268555742394075,
+          "per_cell_ndcg5": 0.8693717040400585,
+          "centered_ndcg5": 0.7071335139708569,
+          "personalized_hit5": 0.2666666666666667
+        },
+        "p4_lto_s0_f1": {
+          "per_drug_scc": 0.17015549899914523,
+          "per_drug_pcc": 0.18549804347162596,
+          "global_rmse": 0.08112650513867722,
+          "global_r2": 0.5751356553876055,
+          "per_cell_ndcg5": 0.8841583056423613,
+          "centered_ndcg5": 0.6587842588362443,
+          "personalized_hit5": 0.19512195121951217
+        },
+        "p4_lto_s0_f2": {
+          "per_drug_scc": 0.15563637510574743,
+          "per_drug_pcc": 0.17655448035738056,
+          "global_rmse": 0.06519657732087239,
+          "global_r2": 0.7346423954410637,
+          "per_cell_ndcg5": 0.9312571781916855,
+          "centered_ndcg5": 0.6197684434062548,
+          "personalized_hit5": 0.2
+        },
+        "p4_lto_s0_f3": {
+          "per_drug_scc": 0.1691505448028779,
+          "per_drug_pcc": 0.18434045219922368,
+          "global_rmse": 0.07565230809618917,
+          "global_r2": 0.6439145527048271,
+          "per_cell_ndcg5": 0.91026028744169,
+          "centered_ndcg5": 0.6006569593227578,
+          "personalized_hit5": 0.17647058823529413
+        },
+        "p4_lto_s0_f4": {
+          "per_drug_scc": 0.23708806347112849,
+          "per_drug_pcc": 0.22749414145603566,
+          "global_rmse": 0.08186910801281987,
+          "global_r2": 0.6260820069772427,
+          "per_cell_ndcg5": 0.8739614140506649,
+          "centered_ndcg5": 0.6081054824410471,
+          "personalized_hit5": 0.21010101010101012
+        },
+        "p4_lto_s0_f5": {
+          "per_drug_scc": 0.04514011083032478,
+          "per_drug_pcc": 0.039154276931151845,
+          "global_rmse": 0.11763532344081633,
+          "global_r2": 0.6112801306891582,
+          "per_cell_ndcg5": 0.8721696424459223,
+          "centered_ndcg5": 0.5523187085169853,
+          "personalized_hit5": 0.16799999999999998
+        },
+        "p4_lto_s0_f6": {
+          "per_drug_scc": 0.3194081466320097,
+          "per_drug_pcc": 0.33956057474193724,
+          "global_rmse": 0.07243452792614885,
+          "global_r2": 0.6573141677218972,
+          "per_cell_ndcg5": 0.901340167967709,
+          "centered_ndcg5": 0.6391381969112379,
+          "personalized_hit5": 0.20833333333333334
+        },
+        "p4_lto_s0_f7": {
+          "per_drug_scc": 0.24405296603607277,
+          "per_drug_pcc": 0.2555983415263905,
+          "global_rmse": 0.05906296139646477,
+          "global_r2": 0.6650152015640056,
+          "per_cell_ndcg5": 0.950220847530397,
+          "centered_ndcg5": 0.7359785971982775,
+          "personalized_hit5": 0.21739130434782614
+        },
+        "p4_lto_s0_f8": {
+          "per_drug_scc": 0.09384052706935607,
+          "per_drug_pcc": 0.12868526627847104,
+          "global_rmse": 0.08343133280922367,
+          "global_r2": 0.6186649355236569,
+          "per_cell_ndcg5": 0.8800972100389023,
+          "centered_ndcg5": 0.7220787425310732,
+          "personalized_hit5": 0.34285714285714286
+        }
+      }
+    },
+    "T_Tab_PerDrugLGBM": {
+      "stage": 3,
+      "mean": {
+        "per_drug_scc": 0.154499261161129,
+        "per_drug_pcc": 0.16825143674626228,
+        "global_rmse": 0.08057536767812129,
+        "global_r2": 0.6288037907719625,
+        "per_cell_ndcg5": 0.896137464051724,
+        "centered_ndcg5": 0.6409337750018413,
+        "personalized_hit5": 0.1982399642886339
+      },
+      "sd": {
+        "per_drug_scc": 0.0607699509977359,
+        "per_drug_pcc": 0.06415559721987583,
+        "global_rmse": 0.015177572620743207,
+        "global_r2": 0.04451490323267181,
+        "per_cell_ndcg5": 0.025666220077851964,
+        "centered_ndcg5": 0.0468352977360515,
+        "personalized_hit5": 0.02720773217302775
+      },
+      "per_fold": {
+        "p4_lto_s0_f0": {
+          "per_drug_scc": 0.16733074889347926,
+          "per_drug_pcc": 0.17963204274366995,
+          "global_rmse": 0.08218799690998137,
+          "global_r2": 0.6026610738972239,
+          "per_cell_ndcg5": 0.8577603844273065,
+          "centered_ndcg5": 0.6721661172880935,
+          "personalized_hit5": 0.20740740740740743
+        },
+        "p4_lto_s0_f1": {
+          "per_drug_scc": 0.14825452017565163,
+          "per_drug_pcc": 0.17680877446108012,
+          "global_rmse": 0.08196917235090927,
+          "global_r2": 0.5662636193270394,
+          "per_cell_ndcg5": 0.890329292725762,
+          "centered_ndcg5": 0.6327622638550966,
+          "personalized_hit5": 0.224390243902439
+        },
+        "p4_lto_s0_f2": {
+          "per_drug_scc": 0.11513934971602129,
+          "per_drug_pcc": 0.12531096749326934,
+          "global_rmse": 0.06652811239274066,
+          "global_r2": 0.7236927075902244,
+          "per_cell_ndcg5": 0.9204769244762521,
+          "centered_ndcg5": 0.6196188967307859,
+          "personalized_hit5": 0.1928571428571429
+        },
+        "p4_lto_s0_f3": {
+          "per_drug_scc": 0.154826672416778,
+          "per_drug_pcc": 0.17353944471047145,
+          "global_rmse": 0.07496144683165006,
+          "global_r2": 0.6503884430505107,
+          "per_cell_ndcg5": 0.9145431009033511,
+          "centered_ndcg5": 0.6322671373292231,
+          "personalized_hit5": 0.18823529411764706
+        },
+        "p4_lto_s0_f4": {
+          "per_drug_scc": 0.15957651697484257,
+          "per_drug_pcc": 0.17044734995803618,
+          "global_rmse": 0.08254666460255457,
+          "global_r2": 0.6198672335834552,
+          "per_cell_ndcg5": 0.8855074168863142,
+          "centered_ndcg5": 0.6090494939799781,
+          "personalized_hit5": 0.1898989898989899
+        },
+        "p4_lto_s0_f5": {
+          "per_drug_scc": 0.06262115788215457,
+          "per_drug_pcc": 0.050533321203657264,
+          "global_rmse": 0.11495769691093495,
+          "global_r2": 0.6287748878612194,
+          "per_cell_ndcg5": 0.8760466999422982,
+          "centered_ndcg5": 0.5606597113863111,
+          "personalized_hit5": 0.14400000000000002
+        },
+        "p4_lto_s0_f6": {
+          "per_drug_scc": 0.2714940131120092,
+          "per_drug_pcc": 0.28951464825252143,
+          "global_rmse": 0.07356203364725002,
+          "global_r2": 0.6465627369356,
+          "per_cell_ndcg5": 0.8917529434212641,
+          "centered_ndcg5": 0.6830599448970863,
+          "personalized_hit5": 0.2333333333333333
+        },
+        "p4_lto_s0_f7": {
+          "per_drug_scc": 0.20869716541703015,
+          "per_drug_pcc": 0.20751060000687,
+          "global_rmse": 0.062112239700541555,
+          "global_r2": 0.6295334153355183,
+          "per_cell_ndcg5": 0.9429468494596713,
+          "centered_ndcg5": 0.7228882182817102,
+          "personalized_hit5": 0.1826086956521739
+        },
+        "p4_lto_s0_f8": {
+          "per_drug_scc": 0.10255320586219435,
+          "per_drug_pcc": 0.14096578188678466,
+          "global_rmse": 0.08635294575652917,
+          "global_r2": 0.5914899993668712,
+          "per_cell_ndcg5": 0.8858735642232967,
+          "centered_ndcg5": 0.635932191268288,
+          "personalized_hit5": 0.22142857142857147
+        }
+      }
+    },
+    "T_Tab_PerDrugElasticNet": {
+      "stage": 3,
+      "mean": {
+        "per_drug_scc": 0.09416686156064408,
+        "per_drug_pcc": 0.10369419948719756,
+        "global_rmse": 0.10530447278361035,
+        "global_r2": 0.35914902515543135,
+        "per_cell_ndcg5": 0.8171293018355064,
+        "centered_ndcg5": 0.5487651766125555,
+        "personalized_hit5": 0.1462427165919289
+      },
+      "sd": {
+        "per_drug_scc": 0.04240365023563854,
+        "per_drug_pcc": 0.046813056640041706,
+        "global_rmse": 0.015459442046780309,
+        "global_r2": 0.07467998945646029,
+        "per_cell_ndcg5": 0.030745851090469473,
+        "centered_ndcg5": 0.042846003152738794,
+        "personalized_hit5": 0.01585817062345563
+      },
+      "per_fold": {
+        "p4_lto_s0_f0": {
+          "per_drug_scc": 0.08529867693236848,
+          "per_drug_pcc": 0.09896728743755527,
+          "global_rmse": 0.10622926724168928,
+          "global_r2": 0.3362069616572938,
+          "per_cell_ndcg5": 0.8116037335391918,
+          "centered_ndcg5": 0.5592358740257781,
+          "personalized_hit5": 0.14074074074074075
+        },
+        "p4_lto_s0_f1": {
+          "per_drug_scc": 0.11184096186437516,
+          "per_drug_pcc": 0.11676495473516028,
+          "global_rmse": 0.10774044008733309,
+          "global_r2": 0.2506542620687289,
+          "per_cell_ndcg5": 0.7715825546239974,
+          "centered_ndcg5": 0.5369994483156233,
+          "personalized_hit5": 0.17073170731707318
+        },
+        "p4_lto_s0_f2": {
+          "per_drug_scc": 0.09199135766616602,
+          "per_drug_pcc": 0.1062479722419508,
+          "global_rmse": 0.09274581283685784,
+          "global_r2": 0.4630045968587686,
+          "per_cell_ndcg5": 0.8691591348684334,
+          "centered_ndcg5": 0.5517013834830551,
+          "personalized_hit5": 0.12857142857142861
+        },
+        "p4_lto_s0_f3": {
+          "per_drug_scc": 0.0734213090204651,
+          "per_drug_pcc": 0.08291398364485447,
+          "global_rmse": 0.10068680184411961,
+          "global_r2": 0.36925334981223157,
+          "per_cell_ndcg5": 0.8251499194614327,
+          "centered_ndcg5": 0.5472246193317384,
+          "personalized_hit5": 0.14705882352941177
+        },
+        "p4_lto_s0_f4": {
+          "per_drug_scc": 0.14907711535529045,
+          "per_drug_pcc": 0.14766652855478207,
+          "global_rmse": 0.10347197089913338,
+          "global_r2": 0.4027148879747102,
+          "per_cell_ndcg5": 0.8213904411139522,
+          "centered_ndcg5": 0.5230777331007619,
+          "personalized_hit5": 0.1292929292929293
+        },
+        "p4_lto_s0_f5": {
+          "per_drug_scc": 0.03203133371260189,
+          "per_drug_pcc": 0.027237614034760233,
+          "global_rmse": 0.1429943418159278,
+          "global_r2": 0.42562048264827046,
+          "per_cell_ndcg5": 0.7980213443626407,
+          "centered_ndcg5": 0.5389360613755249,
+          "personalized_hit5": 0.156
+        },
+        "p4_lto_s0_f6": {
+          "per_drug_scc": 0.15253559877150547,
+          "per_drug_pcc": 0.18146542828463985,
+          "global_rmse": 0.09942231810243804,
+          "global_r2": 0.35438642845775703,
+          "per_cell_ndcg5": 0.823865455283566,
+          "centered_ndcg5": 0.5531450259526651,
+          "personalized_hit5": 0.15000000000000002
+        },
+        "p4_lto_s0_f7": {
+          "per_drug_scc": 0.11163887501761038,
+          "per_drug_pcc": 0.1209626916692897,
+          "global_rmse": 0.08894601263364939,
+          "global_r2": 0.24029037291607613,
+          "per_cell_ndcg5": 0.8502884497535156,
+          "centered_ndcg5": 0.6454309840751108,
+          "personalized_hit5": 0.16521739130434784
+        },
+        "p4_lto_s0_f8": {
+          "per_drug_scc": 0.03966652570541388,
+          "per_drug_pcc": 0.05102133478178543,
+          "global_rmse": 0.10550328959134458,
+          "global_r2": 0.3902098840050451,
+          "per_cell_ndcg5": 0.7831026835128273,
+          "centered_ndcg5": 0.48313545985274164,
+          "personalized_hit5": 0.1285714285714286
+        }
+      }
+    },
+    "T_Neural_t_priv_full": {
+      "stage": 3,
+      "mean": {
+        "per_drug_scc": 0.12677894759539976,
+        "per_drug_pcc": 0.13523172878808307,
+        "global_rmse": 0.08478429620716628,
+        "global_r2": 0.5863106194653849,
+        "per_cell_ndcg5": 0.8919959069278831,
+        "centered_ndcg5": 0.5764625295385641,
+        "personalized_hit5": 0.17713566272532583
+      },
+      "sd": {
+        "per_drug_scc": 0.07225687987256751,
+        "per_drug_pcc": 0.06961820740092962,
+        "global_rmse": 0.014582590141824144,
+        "global_r2": 0.05907213694760299,
+        "per_cell_ndcg5": 0.027252141145836795,
+        "centered_ndcg5": 0.05910429185073915,
+        "personalized_hit5": 0.019659861621303287
+      },
+      "per_fold": {
+        "p4_lto_s0_f0": {
+          "per_drug_scc": 0.15636927721652188,
+          "per_drug_pcc": 0.15382513323302283,
+          "global_rmse": 0.08802161240677675,
+          "global_r2": 0.5442538993985586,
+          "per_cell_ndcg5": 0.8653369153294763,
+          "centered_ndcg5": 0.6256614709874959,
+          "personalized_hit5": 0.18518518518518517
+        },
+        "p4_lto_s0_f1": {
+          "per_drug_scc": 0.06057252960764835,
+          "per_drug_pcc": 0.07637932636284428,
+          "global_rmse": 0.0884080588538727,
+          "global_r2": 0.4954450616707107,
+          "per_cell_ndcg5": 0.8696081987752478,
+          "centered_ndcg5": 0.5500137164082618,
+          "personalized_hit5": 0.16585365853658537
+        },
+        "p4_lto_s0_f2": {
+          "per_drug_scc": 0.07441806018944779,
+          "per_drug_pcc": 0.07994291240291633,
+          "global_rmse": 0.07142215108780055,
+          "global_r2": 0.6815452019401088,
+          "per_cell_ndcg5": 0.9182416760492097,
+          "centered_ndcg5": 0.5346422027542845,
+          "personalized_hit5": 0.15714285714285717
+        },
+        "p4_lto_s0_f3": {
+          "per_drug_scc": 0.12443838393558881,
+          "per_drug_pcc": 0.14314242304431368,
+          "global_rmse": 0.07857625583932415,
+          "global_r2": 0.6158573557175504,
+          "per_cell_ndcg5": 0.9090624498073554,
+          "centered_ndcg5": 0.6117781101285781,
+          "personalized_hit5": 0.2058823529411765
+        },
+        "p4_lto_s0_f4": {
+          "per_drug_scc": 0.21619051586301843,
+          "per_drug_pcc": 0.21058902663636975,
+          "global_rmse": 0.08425683920123418,
+          "global_r2": 0.6039531414791457,
+          "per_cell_ndcg5": 0.8794142343148805,
+          "centered_ndcg5": 0.5936191509440728,
+          "personalized_hit5": 0.21010101010101012
+        },
+        "p4_lto_s0_f5": {
+          "per_drug_scc": 0.07051697449311174,
+          "per_drug_pcc": 0.06801438537402477,
+          "global_rmse": 0.11638049598209337,
+          "global_r2": 0.6195289248873195,
+          "per_cell_ndcg5": 0.8867997402479765,
+          "centered_ndcg5": 0.4969442206309804,
+          "personalized_hit5": 0.16399999999999998
+        },
+        "p4_lto_s0_f6": {
+          "per_drug_scc": 0.2408531682856439,
+          "per_drug_pcc": 0.25565957458728655,
+          "global_rmse": 0.07518292682096807,
+          "global_r2": 0.6308156024895869,
+          "per_cell_ndcg5": 0.8897791434077481,
+          "centered_ndcg5": 0.5861889902549084,
+          "personalized_hit5": 0.17500000000000002
+        },
+        "p4_lto_s0_f7": {
+          "per_drug_scc": 0.1621776582046302,
+          "per_drug_pcc": 0.17092414075808166,
+          "global_rmse": 0.06753312027688892,
+          "global_r2": 0.562046204470374,
+          "per_cell_ndcg5": 0.9450363392374875,
+          "centered_ndcg5": 0.6796754130777137,
+          "personalized_hit5": 0.17391304347826086
+        },
+        "p4_lto_s0_f8": {
+          "per_drug_scc": 0.03547396056298671,
+          "per_drug_pcc": 0.05860863669388773,
+          "global_rmse": 0.0932772053955379,
+          "global_r2": 0.5233501831351097,
+          "per_cell_ndcg5": 0.8646844651815663,
+          "centered_ndcg5": 0.5096394906607825,
+          "personalized_hit5": 0.15714285714285717
+        }
+      }
+    },
+    "Ridge_FullGE": {
+      "stage": 2,
+      "mean": {
+        "per_drug_scc": 0.161250408158674,
+        "per_drug_pcc": 0.17230935847610407,
+        "global_rmse": 0.08132061539665705,
+        "global_r2": 0.6242488687391877,
+        "per_cell_ndcg5": 0.8909150716611024
+      },
+      "sd": {
+        "per_drug_scc": 0.07798842107098067,
+        "per_drug_pcc": 0.08054917804227843,
+        "global_rmse": 0.017565741880784393,
+        "global_r2": 0.04998471623131694,
+        "per_cell_ndcg5": 0.02942026384116201
+      },
+      "per_fold": {
+        "p4_lto_s0_f0": {
+          "per_drug_scc": 0.18331768492879388
+        },
+        "p4_lto_s0_f1": {
+          "per_drug_scc": 0.1521405985551537
+        },
+        "p4_lto_s0_f2": {
+          "per_drug_scc": 0.13461648489521452
+        },
+        "p4_lto_s0_f3": {
+          "per_drug_scc": 0.16824475893384547
+        },
+        "p4_lto_s0_f4": {
+          "per_drug_scc": 0.20717988328346748
+        },
+        "p4_lto_s0_f5": {
+          "per_drug_scc": 0.02022674571919127
+        },
+        "p4_lto_s0_f6": {
+          "per_drug_scc": 0.29530047023692757
+        },
+        "p4_lto_s0_f7": {
+          "per_drug_scc": 0.20360242464840883
+        },
+        "p4_lto_s0_f8": {
+          "per_drug_scc": 0.08662462222706313
+        }
+      }
+    },
+    "S2_L1000_978__Ridge": {
+      "stage": 2,
+      "mean": {
+        "per_drug_scc": 0.15249327976783725,
+        "per_drug_pcc": 0.16505356502004193,
+        "global_rmse": 0.08124635742035528,
+        "global_r2": 0.6232825460234076,
+        "per_cell_ndcg5": 0.8970620403311516
+      },
+      "sd": {
+        "per_drug_scc": 0.059238007990148264,
+        "per_drug_pcc": 0.06335361204932421,
+        "global_rmse": 0.015533251182762943,
+        "global_r2": 0.04296581738559629,
+        "per_cell_ndcg5": 0.03089985444824866
+      },
+      "per_fold": {
+        "p4_lto_s0_f0": {
+          "per_drug_scc": 0.1852532228145182
+        },
+        "p4_lto_s0_f1": {
+          "per_drug_scc": 0.15409865070549225
+        },
+        "p4_lto_s0_f2": {
+          "per_drug_scc": 0.12696930365493433
+        },
+        "p4_lto_s0_f3": {
+          "per_drug_scc": 0.15211576204679897
+        },
+        "p4_lto_s0_f4": {
+          "per_drug_scc": 0.20131220526951474
+        },
+        "p4_lto_s0_f5": {
+          "per_drug_scc": 0.04766106055262235
+        },
+        "p4_lto_s0_f6": {
+          "per_drug_scc": 0.2327759279830595
+        },
+        "p4_lto_s0_f7": {
+          "per_drug_scc": 0.19086064043588918
+        },
+        "p4_lto_s0_f8": {
+          "per_drug_scc": 0.08139274444770579
+        }
+      }
+    },
+    "ElasticNet_TopGenes": {
+      "stage": 2,
+      "mean": {
+        "per_drug_scc": 0.13090831711349055,
+        "per_drug_pcc": 0.1429984266421319,
+        "global_rmse": 0.0821753165136723,
+        "global_r2": 0.6136537854912133,
+        "per_cell_ndcg5": 0.880759439163667
+      },
+      "sd": {
+        "per_drug_scc": 0.04824035443335204,
+        "per_drug_pcc": 0.05372682134227951,
+        "global_rmse": 0.01449671966290511,
+        "global_r2": 0.03959851228144012,
+        "per_cell_ndcg5": 0.023325283396806087
+      },
+      "per_fold": {
+        "p4_lto_s0_f0": {
+          "per_drug_scc": 0.1263008523106005
+        },
+        "p4_lto_s0_f1": {
+          "per_drug_scc": 0.13593455791483203
+        },
+        "p4_lto_s0_f2": {
+          "per_drug_scc": 0.0960488169167138
+        },
+        "p4_lto_s0_f3": {
+          "per_drug_scc": 0.13022268597293338
+        },
+        "p4_lto_s0_f4": {
+          "per_drug_scc": 0.16802145257324466
+        },
+        "p4_lto_s0_f5": {
+          "per_drug_scc": 0.07585714581179899
+        },
+        "p4_lto_s0_f6": {
+          "per_drug_scc": 0.20071160430828183
+        },
+        "p4_lto_s0_f7": {
+          "per_drug_scc": 0.18552417368577356
+        },
+        "p4_lto_s0_f8": {
+          "per_drug_scc": 0.05955356452723632
+        }
+      }
+    },
+    "LightGBM_FullOmics": {
+      "stage": 2,
+      "mean": {
+        "per_drug_scc": 0.06461825054015785,
+        "per_drug_pcc": 0.08055895179536038,
+        "global_rmse": 0.08487515248017885,
+        "global_r2": 0.59145516150066,
+        "per_cell_ndcg5": 0.8958310034786385
+      },
+      "sd": {
+        "per_drug_scc": 0.06323915594155236,
+        "per_drug_pcc": 0.06224368618856243,
+        "global_rmse": 0.01982152085956843,
+        "global_r2": 0.0632883256700654,
+        "per_cell_ndcg5": 0.02387201179428071
+      },
+      "per_fold": {
+        "p4_lto_s0_f0": {
+          "per_drug_scc": 0.07509144444819824
+        },
+        "p4_lto_s0_f1": {
+          "per_drug_scc": 0.07103101743192601
+        },
+        "p4_lto_s0_f2": {
+          "per_drug_scc": 0.06663435276673625
+        },
+        "p4_lto_s0_f3": {
+          "per_drug_scc": 0.009390541719414619
+        },
+        "p4_lto_s0_f4": {
+          "per_drug_scc": 0.08797282804788512
+        },
+        "p4_lto_s0_f5": {
+          "per_drug_scc": -0.015557202266539701
+        },
+        "p4_lto_s0_f6": {
+          "per_drug_scc": 0.19863555681097805
+        },
+        "p4_lto_s0_f7": {
+          "per_drug_scc": 0.0830361876031717
+        },
+        "p4_lto_s0_f8": {
+          "per_drug_scc": 0.005329528299650505
+        }
+      }
+    },
+    "Naive_LineageDrugMean": {
+      "stage": 2,
+      "mean": {
+        "per_drug_scc": 0.0,
+        "per_drug_pcc": 0.0,
+        "global_rmse": 0.0875298016692955,
+        "global_r2": 0.562928587572945,
+        "per_cell_ndcg5": 0.8930406993941694
+      },
+      "sd": {
+        "per_drug_scc": 0.0,
+        "per_drug_pcc": 0.0,
+        "global_rmse": 0.01901415340119245,
+        "global_r2": 0.06679847011638376,
+        "per_cell_ndcg5": 0.02334864236643537
+      },
+      "per_fold": {
+        "p4_lto_s0_f0": {
+          "per_drug_scc": 0.0
+        },
+        "p4_lto_s0_f1": {
+          "per_drug_scc": 0.0
+        },
+        "p4_lto_s0_f2": {
+          "per_drug_scc": 0.0
+        },
+        "p4_lto_s0_f3": {
+          "per_drug_scc": 0.0
+        },
+        "p4_lto_s0_f4": {
+          "per_drug_scc": 0.0
+        },
+        "p4_lto_s0_f5": {
+          "per_drug_scc": 0.0
+        },
+        "p4_lto_s0_f6": {
+          "per_drug_scc": 0.0
+        },
+        "p4_lto_s0_f7": {
+          "per_drug_scc": 0.0
+        },
+        "p4_lto_s0_f8": {
+          "per_drug_scc": 0.0
+        }
+      }
+    },
+    "S0_DNA_Only__MLP_Scratch": {
+      "stage": 2,
+      "mean": {
+        "per_drug_scc": 0.058856487290882775,
+        "per_drug_pcc": 0.06418931058498209,
+        "global_rmse": 0.08785996265151556,
+        "global_r2": 0.5606557107905601,
+        "per_cell_ndcg5": 0.8979201901920592
+      },
+      "sd": {
+        "per_drug_scc": 0.04021428008203209,
+        "per_drug_pcc": 0.04222112575925799,
+        "global_rmse": 0.01835244479816193,
+        "global_r2": 0.06495481906199745,
+        "per_cell_ndcg5": 0.02379122214980347
+      },
+      "per_fold": {
+        "p4_lto_s0_f0": {
+          "per_drug_scc": 0.14851739337429126
+        },
+        "p4_lto_s0_f1": {
+          "per_drug_scc": 0.0750417958732286
+        },
+        "p4_lto_s0_f2": {
+          "per_drug_scc": 0.012058080705340361
+        },
+        "p4_lto_s0_f3": {
+          "per_drug_scc": 0.04148550700454992
+        },
+        "p4_lto_s0_f4": {
+          "per_drug_scc": 0.026710325856752138
+        },
+        "p4_lto_s0_f5": {
+          "per_drug_scc": 0.05222561317274973
+        },
+        "p4_lto_s0_f6": {
+          "per_drug_scc": 0.07641105193845454
+        },
+        "p4_lto_s0_f7": {
+          "per_drug_scc": 0.06521130491297121
+        },
+        "p4_lto_s0_f8": {
+          "per_drug_scc": 0.03204731277960723
+        }
+      }
+    },
+    "S1_RNA_128_HVG__MLP_Scratch": {
+      "stage": 2,
+      "mean": {
+        "per_drug_scc": 0.0768078074823563,
+        "per_drug_pcc": 0.08235082018188743,
+        "global_rmse": 0.08577294825867683,
+        "global_r2": 0.5752784862091919,
+        "per_cell_ndcg5": 0.8970268953687093
+      },
+      "sd": {
+        "per_drug_scc": 0.05732289511349928,
+        "per_drug_pcc": 0.04771744942222564,
+        "global_rmse": 0.014081446442526858,
+        "global_r2": 0.06784395664813897,
+        "per_cell_ndcg5": 0.022610747297616723
+      },
+      "per_fold": {
+        "p4_lto_s0_f0": {
+          "per_drug_scc": 0.13049716719886645
+        },
+        "p4_lto_s0_f1": {
+          "per_drug_scc": 0.05630766237801987
+        },
+        "p4_lto_s0_f2": {
+          "per_drug_scc": 0.0295125087125571
+        },
+        "p4_lto_s0_f3": {
+          "per_drug_scc": 0.042116217851138
+        },
+        "p4_lto_s0_f4": {
+          "per_drug_scc": 0.11480816171695518
+        },
+        "p4_lto_s0_f5": {
+          "per_drug_scc": 0.060134230689970064
+        },
+        "p4_lto_s0_f6": {
+          "per_drug_scc": 0.1167641100214009
+        },
+        "p4_lto_s0_f7": {
+          "per_drug_scc": 0.16041964121963329
+        },
+        "p4_lto_s0_f8": {
+          "per_drug_scc": -0.019289432447334217
+        }
+      }
+    },
+    "Legacy_B0_Bilinear": {
+      "stage": 2,
+      "mean": {
+        "per_drug_scc": 0.03329260388610869,
+        "per_drug_pcc": 0.038920003579376236,
+        "global_rmse": 0.08753618818109782,
+        "global_r2": 0.562095051573914,
+        "per_cell_ndcg5": 0.8947646635174655
+      },
+      "sd": {
+        "per_drug_scc": 0.08129684622462664,
+        "per_drug_pcc": 0.07556418804180763,
+        "global_rmse": 0.016747454898015046,
+        "global_r2": 0.05887348800218024,
+        "per_cell_ndcg5": 0.026764217721876867
+      },
+      "per_fold": {
+        "p4_lto_s0_f0": {
+          "per_drug_scc": -0.008498398467992718
+        },
+        "p4_lto_s0_f1": {
+          "per_drug_scc": -0.005423399053144134
+        },
+        "p4_lto_s0_f2": {
+          "per_drug_scc": -0.004268640478801402
+        },
+        "p4_lto_s0_f3": {
+          "per_drug_scc": -0.03357147188262022
+        },
+        "p4_lto_s0_f4": {
+          "per_drug_scc": 0.0938589565844258
+        },
+        "p4_lto_s0_f5": {
+          "per_drug_scc": -0.01766131541286026
+        },
+        "p4_lto_s0_f6": {
+          "per_drug_scc": 0.18663808132061077
+        },
+        "p4_lto_s0_f7": {
+          "per_drug_scc": 0.12712150150672943
+        },
+        "p4_lto_s0_f8": {
+          "per_drug_scc": -0.03856187914136903
+        }
+      }
+    },
+    "Legacy_T0_Multimodal": {
+      "stage": 2,
+      "mean": {
+        "per_drug_scc": -0.008460541013418994,
+        "per_drug_pcc": 0.004133412119441519,
+        "global_rmse": 0.08972242580949749,
+        "global_r2": 0.5407483122941309,
+        "per_cell_ndcg5": 0.8965404037852098
+      },
+      "sd": {
+        "per_drug_scc": 0.10168556489289808,
+        "per_drug_pcc": 0.10224154656106955,
+        "global_rmse": 0.017179115674293966,
+        "global_r2": 0.05294811004133368,
+        "per_cell_ndcg5": 0.023624986849076917
+      },
+      "per_fold": {
+        "p4_lto_s0_f0": {
+          "per_drug_scc": -0.003282216720719137
+        },
+        "p4_lto_s0_f1": {
+          "per_drug_scc": -0.014749067769159348
+        },
+        "p4_lto_s0_f2": {
+          "per_drug_scc": 0.014313414277514244
+        },
+        "p4_lto_s0_f3": {
+          "per_drug_scc": -0.04145778380599734
+        },
+        "p4_lto_s0_f4": {
+          "per_drug_scc": -0.0585364680938422
+        },
+        "p4_lto_s0_f5": {
+          "per_drug_scc": -0.08341865375051345
+        },
+        "p4_lto_s0_f6": {
+          "per_drug_scc": 0.1712971157494719
+        },
+        "p4_lto_s0_f7": {
+          "per_drug_scc": 0.11067286796416938
+        },
+        "p4_lto_s0_f8": {
+          "per_drug_scc": -0.170984076971695
+        }
+      }
+    }
+  },
+  "lto_per_lineage_table": {
+    "p4_lto_s0_f0": {
+      "lineages": [
+        "Bowel"
+      ],
+      "label": "Bowel",
+      "n_test_cells": 27,
+      "per_drug_scc": {
+        "Super-Teacher": 0.19822716979641278,
+        "T_Tab_MultiViewRidge": 0.19004441365492633,
+        "T_Tab_PerDrugLGBM": 0.16733074889347926,
+        "T_Tab_PerDrugElasticNet": 0.08529867693236848,
+        "T_Neural_t_priv_full": 0.15636927721652188,
+        "Ridge_FullGE": 0.18331768492879388,
+        "S2_L1000_978__Ridge": 0.1852532228145182,
+        "ElasticNet_TopGenes": 0.1263008523106005,
+        "LightGBM_FullOmics": 0.07509144444819824,
+        "Naive_LineageDrugMean": 0.0,
+        "S0_DNA_Only__MLP_Scratch": 0.14851739337429126,
+        "S1_RNA_128_HVG__MLP_Scratch": 0.13049716719886645,
+        "Legacy_B0_Bilinear": -0.008498398467992718,
+        "Legacy_T0_Multimodal": -0.003282216720719137
+      }
+    },
+    "p4_lto_s0_f1": {
+      "lineages": [
+        "Breast"
+      ],
+      "label": "Breast",
+      "n_test_cells": 41,
+      "per_drug_scc": {
+        "Super-Teacher": 0.17219375768694126,
+        "T_Tab_MultiViewRidge": 0.17015549899914523,
+        "T_Tab_PerDrugLGBM": 0.14825452017565163,
+        "T_Tab_PerDrugElasticNet": 0.11184096186437516,
+        "T_Neural_t_priv_full": 0.06057252960764835,
+        "Ridge_FullGE": 0.1521405985551537,
+        "S2_L1000_978__Ridge": 0.15409865070549225,
+        "ElasticNet_TopGenes": 0.13593455791483203,
+        "LightGBM_FullOmics": 0.07103101743192601,
+        "Naive_LineageDrugMean": 0.0,
+        "S0_DNA_Only__MLP_Scratch": 0.0750417958732286,
+        "S1_RNA_128_HVG__MLP_Scratch": 0.05630766237801987,
+        "Legacy_B0_Bilinear": -0.005423399053144134,
+        "Legacy_T0_Multimodal": -0.014749067769159348
+      }
+    },
+    "p4_lto_s0_f2": {
+      "lineages": [
+        "CNS/Brain"
+      ],
+      "label": "CNS/Brain",
+      "n_test_cells": 28,
+      "per_drug_scc": {
+        "Super-Teacher": 0.1575073669869611,
+        "T_Tab_MultiViewRidge": 0.15563637510574743,
+        "T_Tab_PerDrugLGBM": 0.11513934971602129,
+        "T_Tab_PerDrugElasticNet": 0.09199135766616602,
+        "T_Neural_t_priv_full": 0.07441806018944779,
+        "Ridge_FullGE": 0.13461648489521452,
+        "S2_L1000_978__Ridge": 0.12696930365493433,
+        "ElasticNet_TopGenes": 0.0960488169167138,
+        "LightGBM_FullOmics": 0.06663435276673625,
+        "Naive_LineageDrugMean": 0.0,
+        "S0_DNA_Only__MLP_Scratch": 0.012058080705340361,
+        "S1_RNA_128_HVG__MLP_Scratch": 0.0295125087125571,
+        "Legacy_B0_Bilinear": -0.004268640478801402,
+        "Legacy_T0_Multimodal": 0.014313414277514244
+      }
+    },
+    "p4_lto_s0_f3": {
+      "lineages": [
+        "Esophagus/Stomach"
+      ],
+      "label": "Esophagus/Stomach",
+      "n_test_cells": 34,
+      "per_drug_scc": {
+        "Super-Teacher": 0.17118924417165188,
+        "T_Tab_MultiViewRidge": 0.1691505448028779,
+        "T_Tab_PerDrugLGBM": 0.154826672416778,
+        "T_Tab_PerDrugElasticNet": 0.0734213090204651,
+        "T_Neural_t_priv_full": 0.12443838393558881,
+        "Ridge_FullGE": 0.16824475893384547,
+        "S2_L1000_978__Ridge": 0.15211576204679897,
+        "ElasticNet_TopGenes": 0.13022268597293338,
+        "LightGBM_FullOmics": 0.009390541719414619,
+        "Naive_LineageDrugMean": 0.0,
+        "S0_DNA_Only__MLP_Scratch": 0.04148550700454992,
+        "S1_RNA_128_HVG__MLP_Scratch": 0.042116217851138,
+        "Legacy_B0_Bilinear": -0.03357147188262022,
+        "Legacy_T0_Multimodal": -0.04145778380599734
+      }
+    },
+    "p4_lto_s0_f4": {
+      "lineages": [
+        "Lung"
+      ],
+      "label": "Lung",
+      "n_test_cells": 99,
+      "per_drug_scc": {
+        "Super-Teacher": 0.2305293093592663,
+        "T_Tab_MultiViewRidge": 0.23708806347112849,
+        "T_Tab_PerDrugLGBM": 0.15957651697484257,
+        "T_Tab_PerDrugElasticNet": 0.14907711535529045,
+        "T_Neural_t_priv_full": 0.21619051586301843,
+        "Ridge_FullGE": 0.20717988328346748,
+        "S2_L1000_978__Ridge": 0.20131220526951474,
+        "ElasticNet_TopGenes": 0.16802145257324466,
+        "LightGBM_FullOmics": 0.08797282804788512,
+        "Naive_LineageDrugMean": 0.0,
+        "S0_DNA_Only__MLP_Scratch": 0.026710325856752138,
+        "S1_RNA_128_HVG__MLP_Scratch": 0.11480816171695518,
+        "Legacy_B0_Bilinear": 0.0938589565844258,
+        "Legacy_T0_Multimodal": -0.0585364680938422
+      }
+    },
+    "p4_lto_s0_f5": {
+      "lineages": [
+        "Lymphoid"
+      ],
+      "label": "Lymphoid",
+      "n_test_cells": 50,
+      "per_drug_scc": {
+        "Super-Teacher": 0.068017176105066,
+        "T_Tab_MultiViewRidge": 0.04514011083032478,
+        "T_Tab_PerDrugLGBM": 0.06262115788215457,
+        "T_Tab_PerDrugElasticNet": 0.03203133371260189,
+        "T_Neural_t_priv_full": 0.07051697449311174,
+        "Ridge_FullGE": 0.02022674571919127,
+        "S2_L1000_978__Ridge": 0.04766106055262235,
+        "ElasticNet_TopGenes": 0.07585714581179899,
+        "LightGBM_FullOmics": -0.015557202266539701,
+        "Naive_LineageDrugMean": 0.0,
+        "S0_DNA_Only__MLP_Scratch": 0.05222561317274973,
+        "S1_RNA_128_HVG__MLP_Scratch": 0.060134230689970064,
+        "Legacy_B0_Bilinear": -0.01766131541286026,
+        "Legacy_T0_Multimodal": -0.08341865375051345
+      }
+    },
+    "p4_lto_s0_f6": {
+      "lineages": [
+        "Ovary/Fallopian Tube"
+      ],
+      "label": "Ovary/Fallopian Tube",
+      "n_test_cells": 24,
+      "per_drug_scc": {
+        "Super-Teacher": 0.31654232497540874,
+        "T_Tab_MultiViewRidge": 0.3194081466320097,
+        "T_Tab_PerDrugLGBM": 0.2714940131120092,
+        "T_Tab_PerDrugElasticNet": 0.15253559877150547,
+        "T_Neural_t_priv_full": 0.2408531682856439,
+        "Ridge_FullGE": 0.29530047023692757,
+        "S2_L1000_978__Ridge": 0.2327759279830595,
+        "ElasticNet_TopGenes": 0.20071160430828183,
+        "LightGBM_FullOmics": 0.19863555681097805,
+        "Naive_LineageDrugMean": 0.0,
+        "S0_DNA_Only__MLP_Scratch": 0.07641105193845454,
+        "S1_RNA_128_HVG__MLP_Scratch": 0.1167641100214009,
+        "Legacy_B0_Bilinear": 0.18663808132061077,
+        "Legacy_T0_Multimodal": 0.1712971157494719
+      }
+    },
+    "p4_lto_s0_f7": {
+      "lineages": [
+        "Pancreas"
+      ],
+      "label": "Pancreas",
+      "n_test_cells": 23,
+      "per_drug_scc": {
+        "Super-Teacher": 0.2430827369673446,
+        "T_Tab_MultiViewRidge": 0.24405296603607277,
+        "T_Tab_PerDrugLGBM": 0.20869716541703015,
+        "T_Tab_PerDrugElasticNet": 0.11163887501761038,
+        "T_Neural_t_priv_full": 0.1621776582046302,
+        "Ridge_FullGE": 0.20360242464840883,
+        "S2_L1000_978__Ridge": 0.19086064043588918,
+        "ElasticNet_TopGenes": 0.18552417368577356,
+        "LightGBM_FullOmics": 0.0830361876031717,
+        "Naive_LineageDrugMean": 0.0,
+        "S0_DNA_Only__MLP_Scratch": 0.06521130491297121,
+        "S1_RNA_128_HVG__MLP_Scratch": 0.16041964121963329,
+        "Legacy_B0_Bilinear": 0.12712150150672943,
+        "Legacy_T0_Multimodal": 0.11067286796416938
+      }
+    },
+    "p4_lto_s0_f8": {
+      "lineages": [
+        "Skin"
+      ],
+      "label": "Skin",
+      "n_test_cells": 28,
+      "per_drug_scc": {
+        "Super-Teacher": 0.1068039660566001,
+        "T_Tab_MultiViewRidge": 0.09384052706935607,
+        "T_Tab_PerDrugLGBM": 0.10255320586219435,
+        "T_Tab_PerDrugElasticNet": 0.03966652570541388,
+        "T_Neural_t_priv_full": 0.03547396056298671,
+        "Ridge_FullGE": 0.08662462222706313,
+        "S2_L1000_978__Ridge": 0.08139274444770579,
+        "ElasticNet_TopGenes": 0.05955356452723632,
+        "LightGBM_FullOmics": 0.005329528299650505,
+        "Naive_LineageDrugMean": 0.0,
+        "S0_DNA_Only__MLP_Scratch": 0.03204731277960723,
+        "S1_RNA_128_HVG__MLP_Scratch": -0.019289432447334217,
+        "Legacy_B0_Bilinear": -0.03856187914136903,
+        "Legacy_T0_Multimodal": -0.170984076971695
+      }
+    }
+  },
+  "s0_ablation_table": {
+    "t_fm": {
+      "val": {
+        "super": {
+          "mean": {
+            "per_drug_scc": 0.35495556637069614,
+            "per_drug_pcc": 0.38493443091513335,
+            "global_rmse": 0.07973593443562034,
+            "global_r2": 0.6825455833088595,
+            "per_cell_ndcg5": 0.8980781460200896,
+            "centered_ndcg5": 0.6842044140752566,
+            "personalized_hit5": 0.261521094939123
+          },
+          "sd": {
+            "per_drug_scc": 0.02257339731998219,
+            "per_drug_pcc": 0.01704874415019524,
+            "global_rmse": 0.0011533758846190639,
+            "global_r2": 0.00897464235526914,
+            "per_cell_ndcg5": 0.004408306048574533,
+            "centered_ndcg5": 0.010914284828609141,
+            "personalized_hit5": 0.020581622153272847
+          }
+        },
+        "neural": {
+          "mean": {
+            "per_drug_scc": 0.3085620995271779,
+            "per_drug_pcc": 0.33357819024253244,
+            "global_rmse": 0.08464687665454491,
+            "global_r2": 0.6420719730944138,
+            "per_cell_ndcg5": 0.8875009064471356,
+            "centered_ndcg5": 0.6209586223620234,
+            "personalized_hit5": 0.2341597896982015
+          },
+          "sd": {
+            "per_drug_scc": 0.020457996776327564,
+            "per_drug_pcc": 0.023055967179916186,
+            "global_rmse": 0.0005800084573219456,
+            "global_r2": 0.014541483275421548,
+            "per_cell_ndcg5": 0.004214169128201975,
+            "centered_ndcg5": 0.008967218288317431,
+            "personalized_hit5": 0.012937185346578693
+          }
+        }
+      },
+      "test": {
+        "super": {
+          "mean": {
+            "per_drug_scc": 0.3542344295271852,
+            "per_drug_pcc": 0.38232145312309573,
+            "global_rmse": 0.0798127953987476,
+            "global_r2": 0.681966834385968,
+            "per_cell_ndcg5": 0.8976605679673767,
+            "centered_ndcg5": 0.6803572792190329,
+            "personalized_hit5": 0.25521729507509044
+          },
+          "sd": {
+            "per_drug_scc": 0.024583961325345682,
+            "per_drug_pcc": 0.01625784084433161,
+            "global_rmse": 0.001071915673812944,
+            "global_r2": 0.0069025647247686565,
+            "per_cell_ndcg5": 0.006004054802085216,
+            "centered_ndcg5": 0.015579108996742305,
+            "personalized_hit5": 0.01528402239692442
+          }
+        },
+        "neural": {
+          "mean": {
+            "per_drug_scc": 0.30048909026430504,
+            "per_drug_pcc": 0.32544917046346306,
+            "global_rmse": 0.08502151718066728,
+            "global_r2": 0.6390938355842334,
+            "per_cell_ndcg5": 0.8871123487768712,
+            "centered_ndcg5": 0.6167728479900739,
+            "personalized_hit5": 0.2316833535087662
+          },
+          "sd": {
+            "per_drug_scc": 0.020505254427974226,
+            "per_drug_pcc": 0.01594590480398286,
+            "global_rmse": 0.0013536414175437533,
+            "global_r2": 0.009324085283133325,
+            "per_cell_ndcg5": 0.0051923301302282876,
+            "centered_ndcg5": 0.009438766753755492,
+            "personalized_hit5": 0.009606072967291575
+          }
+        }
+      }
+    },
+    "t_priv_cross": {
+      "val": {
+        "super": {
+          "mean": {
+            "per_drug_scc": 0.3553112016191063,
+            "per_drug_pcc": 0.38511498955912427,
+            "global_rmse": 0.0797340027575564,
+            "global_r2": 0.6825584261339468,
+            "per_cell_ndcg5": 0.8979464949838306,
+            "centered_ndcg5": 0.6841852530754047,
+            "personalized_hit5": 0.26206571588109495
+          },
+          "sd": {
+            "per_drug_scc": 0.02249206964893416,
+            "per_drug_pcc": 0.016942452875808034,
+            "global_rmse": 0.001146096965496495,
+            "global_r2": 0.00905982507867672,
+            "per_cell_ndcg5": 0.004266218122676519,
+            "centered_ndcg5": 0.011329420190288902,
+            "personalized_hit5": 0.02195000539098585
+          }
+        },
+        "neural": {
+          "mean": {
+            "per_drug_scc": 0.308060130903286,
+            "per_drug_pcc": 0.3322920588012813,
+            "global_rmse": 0.08478904339193703,
+            "global_r2": 0.6407962071094002,
+            "per_cell_ndcg5": 0.8883695622236296,
+            "centered_ndcg5": 0.6209559275916016,
+            "personalized_hit5": 0.2333909345518262
+          },
+          "sd": {
+            "per_drug_scc": 0.019130216478799325,
+            "per_drug_pcc": 0.02180311102545793,
+            "global_rmse": 0.00039678674028448285,
+            "global_r2": 0.016550765988891474,
+            "per_cell_ndcg5": 0.004187732670956419,
+            "centered_ndcg5": 0.012916437044084237,
+            "personalized_hit5": 0.019170840693255996
+          }
+        }
+      },
+      "test": {
+        "super": {
+          "mean": {
+            "per_drug_scc": 0.35393375851077824,
+            "per_drug_pcc": 0.3822356722636589,
+            "global_rmse": 0.0798148382276169,
+            "global_r2": 0.6819495490009782,
+            "per_cell_ndcg5": 0.8975440935727068,
+            "centered_ndcg5": 0.6798433889547011,
+            "personalized_hit5": 0.25431078876356467
+          },
+          "sd": {
+            "per_drug_scc": 0.024916939441997108,
+            "per_drug_pcc": 0.016186918662653087,
+            "global_rmse": 0.0010684182938633534,
+            "global_r2": 0.006944191678847838,
+            "per_cell_ndcg5": 0.005918700824215616,
+            "centered_ndcg5": 0.015739198811074967,
+            "personalized_hit5": 0.01645194969588398
+          }
+        },
+        "neural": {
+          "mean": {
+            "per_drug_scc": 0.29755171258385194,
+            "per_drug_pcc": 0.3237900369362139,
+            "global_rmse": 0.08518773723558895,
+            "global_r2": 0.637657385501935,
+            "per_cell_ndcg5": 0.8867207097572628,
+            "centered_ndcg5": 0.6154332766494477,
+            "personalized_hit5": 0.22715995552008889
+          },
+          "sd": {
+            "per_drug_scc": 0.021086689548647272,
+            "per_drug_pcc": 0.015519112749750152,
+            "global_rmse": 0.0012615626816119222,
+            "global_r2": 0.010061666901747464,
+            "per_cell_ndcg5": 0.005158563582211006,
+            "centered_ndcg5": 0.012922754026874482,
+            "personalized_hit5": 0.012880983500226552
+          }
+        }
+      }
+    },
+    "t_priv_full": {
+      "val": {
+        "super": {
+          "mean": {
+            "per_drug_scc": 0.3554222468483347,
+            "per_drug_pcc": 0.3851886984391103,
+            "global_rmse": 0.07973253807581913,
+            "global_r2": 0.6825702583530736,
+            "per_cell_ndcg5": 0.8979648180348183,
+            "centered_ndcg5": 0.6837890580356063,
+            "personalized_hit5": 0.2614321597362732
+          },
+          "sd": {
+            "per_drug_scc": 0.02234703291506947,
+            "per_drug_pcc": 0.016857904815734064,
+            "global_rmse": 0.0011471084747588928,
+            "global_r2": 0.009055823628408064,
+            "per_cell_ndcg5": 0.004271137509181674,
+            "centered_ndcg5": 0.011307237696184452,
+            "personalized_hit5": 0.022543474022777323
+          }
+        },
+        "neural": {
+          "mean": {
+            "per_drug_scc": 0.3093692841368859,
+            "per_drug_pcc": 0.3334218330655254,
+            "global_rmse": 0.08476005062082502,
+            "global_r2": 0.6410383873139643,
+            "per_cell_ndcg5": 0.8876946511743095,
+            "centered_ndcg5": 0.6197623381081493,
+            "personalized_hit5": 0.23437558994997842
+          },
+          "sd": {
+            "per_drug_scc": 0.01979298176338465,
+            "per_drug_pcc": 0.021207731173019086,
+            "global_rmse": 0.0003935295168978207,
+            "global_r2": 0.016618608250496266,
+            "per_cell_ndcg5": 0.00360972922237876,
+            "centered_ndcg5": 0.011978466119199492,
+            "personalized_hit5": 0.016578456818791283
+          }
+        }
+      },
+      "test": {
+        "super": {
+          "mean": {
+            "per_drug_scc": 0.3543338616985876,
+            "per_drug_pcc": 0.38250112222386645,
+            "global_rmse": 0.07981146836155323,
+            "global_r2": 0.6819761293297074,
+            "per_cell_ndcg5": 0.8975764081878592,
+            "centered_ndcg5": 0.6797228457544603,
+            "personalized_hit5": 0.2543565270074067
+          },
+          "sd": {
+            "per_drug_scc": 0.02480188809929484,
+            "per_drug_pcc": 0.016211417530436704,
+            "global_rmse": 0.001066781106724846,
+            "global_r2": 0.006951765034238598,
+            "per_cell_ndcg5": 0.006125093960736234,
+            "centered_ndcg5": 0.015607379383183516,
+            "personalized_hit5": 0.016718613988279903
+          }
+        },
+        "neural": {
+          "mean": {
+            "per_drug_scc": 0.30044448801137974,
+            "per_drug_pcc": 0.32620762118842234,
+            "global_rmse": 0.08511995398635183,
+            "global_r2": 0.6382147797986235,
+            "per_cell_ndcg5": 0.8868805113067706,
+            "centered_ndcg5": 0.6137783620877402,
+            "personalized_hit5": 0.22431975109081512
+          },
+          "sd": {
+            "per_drug_scc": 0.020327143952641215,
+            "per_drug_pcc": 0.01614981652915326,
+            "global_rmse": 0.0012747338075861446,
+            "global_r2": 0.010919920434361659,
+            "per_cell_ndcg5": 0.004502838332363508,
+            "centered_ndcg5": 0.012558283550062818,
+            "personalized_hit5": 0.013487747723953442
+          }
+        }
+      }
+    }
+  }
+}
