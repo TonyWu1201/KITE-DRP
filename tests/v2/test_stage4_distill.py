@@ -544,3 +544,20 @@ def test_runner_any_modal_views_and_self_kd_and_sentinel(
         assert len(set(entry["indices"])) == int(k)
         assert all(0.0 <= f <= 1.0 for f in entry["selection_frequency"].values())
         assert entry["runs"][0]["method"] == "attribution_ridge"
+
+    hybrid = select_attribution_panels_for_fold(
+        fold=_fold(),
+        cache=cache,
+        bundle=bundle,
+        k_values=(2,),
+        ridge_lambda_factor=5.0,
+        n_subsamples=2,
+        subsample_fraction=0.7,
+        seed=13,
+        hvg_pool_multiplier=2.0,
+        min_hvg_pool=4,
+    )
+    h_entry = hybrid["panels"]["2"]
+    assert h_entry["runs"][0]["method"] == "hybrid_hvg_attribution"
+    assert h_entry["runs"][0]["hvg_pool_size"] == 4
+    assert len(h_entry["indices"]) == 2

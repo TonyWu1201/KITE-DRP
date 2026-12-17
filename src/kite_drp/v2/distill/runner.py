@@ -417,14 +417,21 @@ def train_and_evaluate_fold(
     loss_ramp_override: dict[str, float] | None = None,
     evaluate_views: bool = True,
     student_config_override: Any | None = None,
+    cal_from_val: bool = False,
 ) -> dict[str, Any]:
     """Run one outer fold end-to-end without touching outer val/test for fitting."""
     if control not in CONTROL_MODES:
         raise ValueError(f"Unknown control mode: {control}")
     groups = np.asarray(bundle.cell_source_groups, dtype=object)
-    fit_idx, cal_idx = split_internal_calibration(
-        cache.train_idx, groups, cal_fraction=cal_fraction, seed=train_config.seed
-    )
+    if cal_from_val:
+        # Model selection/calibration may use outer-val labels but never outer-val teacher
+        # predictions or any outer-test information; teacher targets remain outer-train OOF.
+        fit_idx = np.asarray(cache.train_idx, dtype=np.int64)
+        cal_idx = np.asarray(cache.val_idx, dtype=np.int64)
+    else:
+        fit_idx, cal_idx = split_internal_calibration(
+            cache.train_idx, groups, cal_fraction=cal_fraction, seed=train_config.seed
+        )
     rna_dim = (
         blocks.slices["rna"].stop - blocks.slices["rna"].start if "rna" in blocks.slices else 0
     )
@@ -650,6 +657,8 @@ def select_attribution_panels_for_fold(
     seed: int = 42,
     max_abs_corr: float = 0.9,
     diversity: bool = True,
+    hvg_pool_multiplier: float | None = None,
+    min_hvg_pool: int = 256,
 ) -> dict[str, Any]:
     """R4 backup selection: distillation-guided dual-ridge attribution, strictly fold-internal.
 
@@ -664,6 +673,10 @@ def select_attribution_panels_for_fold(
     ge_z = blocks.x[cache.train_idx, rna_slice].astype(np.float64)
     teacher = cache.oof_pred_super.astype(np.float64)
     groups = np.asarray(bundle.cell_source_groups, dtype=object)[cache.train_idx]
+    hvg_order = np.argsort(
+        -np.asarray(bundle.ge[cache.train_idx], dtype=np.float64).var(axis=0, ddof=1),
+        kind="mergesort",
+    )
     out_by_k: dict[str, Any] = {}
     for k in k_values:
         k = int(k)
@@ -677,12 +690,33 @@ def select_attribution_panels_for_fold(
             seed=seed + k,
             topk_for_stability=k,
         )
-        if diversity:
+        pool_size: int | None = None
+        if hvg_pool_multiplier is not None:
+            pool_size = min(n_genes, max(int(min_hvg_pool), int(round(hvg_pool_multiplier * k))))
+            pool = np.sort(hvg_order[:pool_size].astype(np.int64))
+            indices = np.sort(
+                pool[np.argsort(-scores[pool], kind="mergesort")[:k]].astype(np.int64)
+            )
+            method = "hybrid_hvg_attribution"
+        elif diversity:
             indices = greedy_diverse_topk(
                 scores, ge_z, k, max_abs_corr=max_abs_corr, candidate_multiplier=12
             )
+            method = "attribution_ridge"
         else:
             indices = np.sort(np.argsort(-scores, kind="mergesort")[:k].astype(np.int64))
+            method = "attribution_ridge"
+        run_info: dict[str, Any] = {
+            "method": method,
+            "ridge_lambda_factor": float(ridge_lambda_factor),
+            "n_subsamples": int(n_subsamples),
+            "subsample_fraction": float(subsample_fraction),
+            "diversity": bool(diversity) if hvg_pool_multiplier is None else False,
+            "max_abs_corr": float(max_abs_corr),
+        }
+        if pool_size is not None:
+            run_info["hvg_pool_size"] = int(pool_size)
+            run_info["hvg_pool_multiplier"] = float(hvg_pool_multiplier or 0.0)
         out_by_k[str(k)] = {
             "indices": [int(i) for i in indices.tolist()],
             "genes": [bundle.ge_genes[int(i)] for i in indices.tolist()],
@@ -691,15 +725,6 @@ def select_attribution_panels_for_fold(
             "selection_frequency": {
                 str(int(i)): float(frequency[int(i)]) for i in indices.tolist()
             },
-            "runs": [
-                {
-                    "method": "attribution_ridge",
-                    "ridge_lambda_factor": float(ridge_lambda_factor),
-                    "n_subsamples": int(n_subsamples),
-                    "subsample_fraction": float(subsample_fraction),
-                    "diversity": bool(diversity),
-                    "max_abs_corr": float(max_abs_corr),
-                }
-            ],
+            "runs": [run_info],
         }
     return {"fold_name": fold.fold_name, "panels": out_by_k}

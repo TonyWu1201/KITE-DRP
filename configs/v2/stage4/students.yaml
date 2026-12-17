@@ -31,12 +31,16 @@ variants:
     - S3_AnyModal_128_Lite
 sentinel:
   k_values: [32, 64, 128, 256]
-  # R4 backup selected after direct Concrete/Gumbel gates showed seed Jaccard=0 on real folds.
-  method: attribution
+  # R4 backup: fold-internal HVG pool (4K) + teacher-guided attribution ranking.
+  # Direct Concrete/Gumbel gates showed seed Jaccard=0 on real folds; pure attribution+diversity
+  # was reproducible but slightly below matched HVG, so the hybrid pool is the locked default.
+  method: hybrid
   attribution_subsamples: 5
   attribution_lambda_factor: 10.0
+  hvg_pool_multiplier: 4.0
+  min_hvg_pool: 256
   max_gene_corr: 0.9
-  diversity: true
+  diversity: false
   concrete_fallback:
     selector_tier: lite
     selector_seeds: 2

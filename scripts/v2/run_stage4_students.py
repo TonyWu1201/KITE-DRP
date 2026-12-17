@@ -72,13 +72,15 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--panel-file", type=Path, help="Default: <out-dir>/sentinel_panels.json")
     parser.add_argument("--k-values", nargs="+", type=int, default=[32, 64, 128, 256])
     parser.add_argument(
-        "--selector-method", default="attribution", choices=["attribution", "concrete"]
+        "--selector-method", default="hybrid", choices=["hybrid", "attribution", "concrete"]
     )
     parser.add_argument("--selector-tier", default="lite", choices=["lite", "standard"])
     parser.add_argument("--selector-seeds", type=int, default=2)
     parser.add_argument("--selector-temperature", type=float, default=1.0)
     parser.add_argument("--attribution-subsamples", type=int, default=5)
     parser.add_argument("--attribution-lambda-factor", type=float, default=10.0)
+    parser.add_argument("--hvg-pool-multiplier", type=float, default=4.0)
+    parser.add_argument("--min-hvg-pool", type=int, default=256)
     parser.add_argument("--max-gene-corr", type=float, default=0.9)
     parser.add_argument("--no-diversity", action="store_true")
     parser.add_argument("--epochs", type=int, default=160)
@@ -93,6 +95,11 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--warmup-epochs", type=int, default=5)
     parser.add_argument("--ramp-epochs", type=int, default=10)
     parser.add_argument("--cal-fraction", type=float, default=0.15)
+    parser.add_argument(
+        "--cal-from-val",
+        action="store_true",
+        help="Train on full outer-train; use outer-val labels only for early stop/calibration",
+    )
     parser.add_argument("--self-kd-folds", type=int, default=3)
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--device", default="auto")
@@ -218,6 +225,8 @@ def _run_sentinel(args: argparse.Namespace) -> None:
         "selector_temperature": args.selector_temperature,
         "attribution_subsamples": args.attribution_subsamples,
         "attribution_lambda_factor": args.attribution_lambda_factor,
+        "hvg_pool_multiplier": args.hvg_pool_multiplier,
+        "min_hvg_pool": args.min_hvg_pool,
         "max_gene_corr": args.max_gene_corr,
         "diversity": not args.no_diversity,
         "folds": dict(folds_payload),
@@ -237,7 +246,7 @@ def _run_sentinel(args: argparse.Namespace) -> None:
             bundle,
             expected_sha256=hashes.get(fold.fold_name),
         )
-        if args.selector_method == "attribution":
+        if args.selector_method in {"hybrid", "attribution"}:
             result = select_attribution_panels_for_fold(
                 fold=fold,
                 cache=cache,
@@ -247,7 +256,11 @@ def _run_sentinel(args: argparse.Namespace) -> None:
                 n_subsamples=args.attribution_subsamples,
                 seed=args.seed,
                 max_abs_corr=args.max_gene_corr,
-                diversity=not args.no_diversity,
+                diversity=(not args.no_diversity) and args.selector_method == "attribution",
+                hvg_pool_multiplier=args.hvg_pool_multiplier
+                if args.selector_method == "hybrid"
+                else None,
+                min_hvg_pool=args.min_hvg_pool,
             )
         else:
             result = select_sentinel_panels_for_fold(
@@ -293,6 +306,7 @@ def _resume_key(
     panel_indices: np.ndarray | None,
     cal_fraction: float,
     self_kd_folds: int,
+    cal_from_val: bool,
 ) -> str:
     payload = {
         "cache_sha": cache_sha,
@@ -303,6 +317,7 @@ def _resume_key(
         "panel": _panel_indices_hash(panel_indices),
         "cal_fraction": cal_fraction,
         "self_kd_folds": self_kd_folds,
+        "cal_from_val": cal_from_val,
     }
     return hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
 
@@ -421,6 +436,7 @@ def _run_train(args: argparse.Namespace) -> None:
                 panel_indices=panel_indices,
                 cal_fraction=args.cal_fraction,
                 self_kd_folds=args.self_kd_folds,
+                cal_from_val=args.cal_from_val,
             )
             if args.resume and metrics_path.is_file() and pred_path.is_file():
                 old = json.loads(metrics_path.read_text(encoding="utf-8"))
@@ -442,6 +458,7 @@ def _run_train(args: argparse.Namespace) -> None:
                 cal_fraction=args.cal_fraction,
                 self_kd_folds=args.self_kd_folds,
                 evaluate_views=not args.no_views,
+                cal_from_val=args.cal_from_val,
             )
             panel_info: Summary = {
                 **panel_meta,
@@ -469,7 +486,8 @@ def _run_train(args: argparse.Namespace) -> None:
                     "cal_idx": result["cal_idx"],
                 },
             )
-            _save_predictions(pred_path, result["predictions"], result["calibration_scale"])
+            predictions = result.pop("predictions")
+            _save_predictions(pred_path, predictions, result["calibration_scale"])
             result.pop("result", None)
             metrics_record = {
                 **result,
