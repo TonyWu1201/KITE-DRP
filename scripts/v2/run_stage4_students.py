@@ -156,8 +156,23 @@ def _train_config(args: argparse.Namespace, *, selector: bool = False) -> TrainC
     )
 
 
+def _json_safe(value: Any) -> Any:
+    """Recursively convert numpy scalars/arrays and non-finite floats for strict JSON."""
+    if isinstance(value, dict):
+        return {str(k): _json_safe(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_json_safe(v) for v in value]
+    if isinstance(value, np.ndarray):
+        return [_json_safe(v) for v in value.tolist()]
+    if isinstance(value, np.generic):
+        value = value.item()
+    if isinstance(value, float) and not math.isfinite(value):
+        return None
+    return value
+
+
 def _write_json_atomic(path: Path, payload: Summary) -> None:
-    write_summary(path, payload)
+    write_summary(path, _json_safe(payload))
 
 
 def _run_sentinel(args: argparse.Namespace) -> None:
