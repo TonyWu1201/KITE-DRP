@@ -1,0 +1,86 @@
+{
+  "contract": "5443a86895266135aa0ab020526292b56c34efea888cdb2d117b8179acf660d6",
+  "partial": true,
+  "scope": "A/B only. No C or D estimate. No student or G3 evidence.",
+  "provenance": {
+    "summary_sha256": "bd7493a9460fdc6ae4f363d1011cdfac11ef8746b515071f313bcb471ecc059e",
+    "script_sha256": "c29e40239261724fabe94a54748dea6abd34933bab19cf488cd9e355638fd7c0",
+    "statistics_sha256": "9aff0e7c189fcc734ad833227b1a66c0abb905a2c0c4bda5354b8c087a5f59b5",
+    "metrics_sha256": "06862be7beee56cf0a25fabfbf1bf046845b12a6d359c497201eb910713b1d20",
+    "canonical_group_sha256": "1a19bb4d06e7cff7711f2f80cfce29f2a271c5dbb3fbae001308b22157e501db",
+    "seed": 0,
+    "n_boot": 5000,
+    "estimand": "B minus A, equal-fold mean of within-drug Spearman correlations",
+    "unit": "canonical source group shared across all repeated splits within a protocol",
+    "bootstrap": "Paired multinomial group counts, reranked in every draw, 95% percentile CI",
+    "invalid_draws": "A draw with no eligible drug in any one fold is omitted from the CI",
+    "min_cells_per_drug": 10,
+    "test": "Two-sided Wilcoxon on delete-one-source-group jackknife pseudovalues",
+    "fdr": "Exploratory BH across the two source-group tests for LCO and LTO",
+    "secondary": "Fold and drug signed-rank diagnostics are descriptive only"
+  },
+  "protocols": {
+    "p1_lco": {
+      "comparison": "paired_per_drug_scc",
+      "delta_mean": -0.0006871523524936141,
+      "n_source_groups": 715,
+      "wilcoxon_unit": "source_group_jackknife_pseudovalue",
+      "seed": 0,
+      "ci_low": -0.0018353991222210125,
+      "ci_high": 0.0004343776362830518,
+      "n_boot": 5000,
+      "n_boot_valid": 5000,
+      "n_units": 715,
+      "win_rate": 0.4783216783216783,
+      "wilcoxon_p": 0.260934535114444,
+      "fold_level": {
+        "n_units": 15,
+        "win_rate": 0.4666666666666667,
+        "wilcoxon_p": 0.52447509765625,
+        "delta_mean": -0.0006871523524936326
+      },
+      "drug_level": {
+        "n_units": 286,
+        "win_rate": 0.4405594405594406,
+        "wilcoxon_p": 0.009702251585062056,
+        "delta_mean": -0.0006871523524935948
+      },
+      "B": 0.3418840773586158,
+      "A": 0.3425712297111094,
+      "n_boot_invalid": 0,
+      "exploratory_bh_q": 0.260934535114444
+    },
+    "p4_lto": {
+      "comparison": "paired_per_drug_scc",
+      "delta_mean": -0.0014544782368538234,
+      "n_source_groups": 354,
+      "wilcoxon_unit": "source_group_jackknife_pseudovalue",
+      "seed": 0,
+      "ci_low": -0.004761851746563417,
+      "ci_high": 0.0019812560608378246,
+      "n_boot": 5000,
+      "n_boot_valid": 4993,
+      "n_units": 354,
+      "win_rate": 0.4519774011299435,
+      "wilcoxon_p": 0.07085951134791198,
+      "fold_level": {
+        "n_units": 9,
+        "win_rate": 0.2222222222222222,
+        "wilcoxon_p": 0.42578125,
+        "delta_mean": -0.0014544782368538026
+      },
+      "drug_level": {
+        "n_units": 286,
+        "win_rate": 0.42657342657342656,
+        "wilcoxon_p": 0.05111624793549223,
+        "delta_mean": -0.001701461165671671
+      },
+      "B": 0.1775091694690397,
+      "A": 0.1789636477058935,
+      "n_boot_invalid": 7,
+      "exploratory_bh_q": 0.14171902269582395
+    }
+  },
+  "artifacts": {},
+  "record_sha256": "e3af221c56d23c4cee20f1661ca3c21895ced7f76540071fe7329cc31681b739"
+}
