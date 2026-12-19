@@ -247,12 +247,29 @@ def _summarize(rows: list[dict[str, Any]]) -> dict[str, Any]:
     return protocols
 
 
+def ridge_inputs(exp: Experiment) -> dict[str, str]:
+    """Pin the same Ridge dependencies for the FM-only and full Stage 4 entry points."""
+    required = {
+        "teacher_inputs.npz",
+        "teacher_pairs.parquet",
+        "drug_features.npz",
+        "student_inputs/panel_mutations_A.npz",
+        "hallmark_pathways.npz",
+        "holdout",
+        "groups",
+        *(f"{fold.protocol}_s{fold.seed}.json" for fold in exp.folds),
+    }
+    if missing := required.difference(exp.signatures):
+        raise ValueError(f"Missing Ridge input signatures: {sorted(missing)}")
+    return {name: exp.signatures[name] for name in sorted(required)}
+
+
 def run(exp: Experiment, fm: dict[str, Any], out: Path) -> dict[str, Any]:
     spec = {
         "schema": "stage4_fm_ablation_v1",
         "commit": exp.code,
         "script_sha256": sha256_file(__file__),
-        "dataset": exp.signatures,
+        "dataset": ridge_inputs(exp),
         "bulk_fm_sha256": fm["bulk_sha"],
         "arms": ARMS,
         "weights": WEIGHTS,

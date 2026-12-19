@@ -13,7 +13,7 @@ import pytest
 from scripts.v2 import run_stage3_fm_ablation as fm
 from threadpoolctl import threadpool_limits
 
-from kite_drp.v2.distill.assets import Experiment, restore
+from kite_drp.v2.distill.assets import INPUT_FILES, Experiment, restore
 from kite_drp.v2.teachers.data_bridge import FoldSplit
 from kite_drp.v2.teachers.t_tab import build_inner_fold_views, fit_predict_multiview_ridge
 
@@ -137,7 +137,14 @@ def test_cpu_cli_24_fold_matrix_and_summary(
         for s in range(seeds)
         for i in range(count)
     ]
-    exp = Experiment(assets, folds, {"fixture": "synthetic"}, tmp_path, "test-only")
+    signatures = {
+        **dict.fromkeys(INPUT_FILES, "synthetic"),
+        **{f"{f.protocol}_s{f.seed}.json": f.split_sha256 for f in folds},
+        "groups": "synthetic-groups",
+        "holdout": "synthetic-lock",
+        "hallmark_pathways.npz": "synthetic-pathways",
+    }
+    exp = Experiment(assets, folds, signatures, tmp_path, "test-only")
     loader = Mock(return_value=exp)
     verified = Mock(return_value={"bulk": bulk, "bulk_sha": "test-only"})
     monkeypatch.setattr(fm, "load_experiment", loader)
@@ -160,3 +167,21 @@ def test_cpu_cli_24_fold_matrix_and_summary(
         assert rows["n_folds"] == delta["n"] == count
         assert delta["mean"] == pytest.approx(d - c)
     json.dumps(result, allow_nan=False)
+    extra = {
+        "crispr_chronos.npz": "crispr",
+        "reference_gene_panels.json": "refs",
+        "ctrp_augment": "ctrp",
+        "prism_augment": "prism",
+    }
+    full = replace(exp, signatures={**signatures, **extra})
+    selector = Mock(side_effect=AssertionError("must resume FM-only results"))
+    monkeypatch.setattr(fm, "_select_alphas", selector)
+    assert fm.run(full, verified.return_value, tmp_path) == result
+    selector.assert_not_called()
+    assert not set(extra).intersection(result["spec"]["dataset"])
+    for key in ("groups", "holdout", "hallmark_pathways.npz", "p4_lto_s0.json"):
+        changed = replace(full, signatures={**full.signatures, key: "changed"})
+        with pytest.raises(ValueError, match="contract"):
+            fm.run(changed, verified.return_value, tmp_path)
+    with pytest.raises(ValueError, match="signatures"):
+        fm.ridge_inputs(replace(exp, signatures={}))
