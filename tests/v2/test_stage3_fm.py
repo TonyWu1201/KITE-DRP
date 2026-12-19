@@ -16,7 +16,7 @@ import pandas as pd
 import pytest
 import torch
 
-from kite_drp.v2.contracts import sha256_file
+from kite_drp.v2.contracts import sha256_file, sha256_strings
 from kite_drp.v2.teachers import atomic_output, data_bridge
 from kite_drp.v2.teachers.bulk_rna_fm import (
     COHORTS,
@@ -38,6 +38,8 @@ from kite_drp.v2.teachers.drug_fm import MODEL_CANDIDATES, extract_drug_fm_embed
 ROOT = Path(__file__).resolve().parents[2]
 PROCESSED = ROOT / "data/processed"
 SPLITS = ROOT / "data/splits"
+LOCKS = ROOT / "configs/v2/stage2_meta"
+MIRRORS = ROOT / "configs/v2/stage3_meta"
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -52,7 +54,7 @@ def cpu_threads() -> Iterator[None]:
 
 @pytest.fixture(scope="module")
 def assets() -> Stage3Assets:
-    return load_stage3_assets(PROCESSED, PROCESSED / "v2", require_augment=True)
+    return load_stage3_assets(PROCESSED, MIRRORS, LOCKS, require_augment=True, frozen_mirrors=True)
 
 
 def test_real_folds_and_augment(assets: Stage3Assets) -> None:
@@ -66,10 +68,15 @@ def test_real_folds_and_augment(assets: Stage3Assets) -> None:
     }
     assert len({fold.fold_name for fold in folds}) == 24
     assert len(b.cell_ids) == 715 and len(b.drug_ids) == 286
-    master = pd.read_parquet(
-        PROCESSED / "v2/gdsc2_master.parquet", columns=["cell_line_uid", "canonical_source_group"]
-    ).drop_duplicates()
-    groups = master.set_index("cell_line_uid").loc[b.cell_ids, "canonical_source_group"].to_numpy()
+    mapping = json.loads((MIRRORS / "gdsc2_canonical_groups.json").read_text(encoding="utf-8"))
+    assert set(mapping) == set(b.cell_ids)
+    groups = np.asarray([mapping[cell] for cell in b.cell_ids])
+    assert sha256_strings(groups) == assets.holdout_lock["gdsc2_source_groups_hash"]
+    # Check the original partition independently of the bridge's canonical names.
+    pairs = b.pairs[["cell_line_uid", "source_group"]].drop_duplicates()
+    assert not pairs.isna().any().any() and pairs["cell_line_uid"].is_unique
+    raw = pairs.set_index("cell_line_uid").loc[b.cell_ids, "source_group"].tolist()
+    assert len(set(raw)) == len(set(groups)) == len(set(zip(raw, groups, strict=True))) == 715
     np.testing.assert_array_equal(groups, assets.canonical_source_groups)
     assert not set(groups).intersection(assets.holdout_lock["holdout_source_groups"])
     for f in folds:
@@ -136,7 +143,7 @@ def test_bridge_local_fallback_and_lock(
         observed_mask=np.arange(715) == 0,
         gene_names=["g"],
     )
-    joined = load_stage3_assets(PROCESSED, tmp_path, require_crispr=True)
+    joined = load_stage3_assets(PROCESSED, tmp_path, LOCKS, require_crispr=True)
     assert joined.crispr_scores[-1, 0] == 0 and joined.crispr_mask[-1]
     monkeypatch.setattr(data_bridge, "_META_ROOTS", ())
     with pytest.raises(FileNotFoundError, match="external_holdout"):
@@ -148,7 +155,7 @@ def test_bridge_local_fallback_and_lock(
         }
     ).to_parquet(tmp_path / "prism_train_augment.parquet")
     with pytest.raises(ValueError, match="holdout"):
-        load_stage3_assets(PROCESSED, tmp_path)
+        load_stage3_assets(PROCESSED, tmp_path, LOCKS)
 
 
 @pytest.fixture
@@ -227,10 +234,11 @@ def test_cloud_mirrors(
     cloud = load_stage3_assets(PROCESSED, tmp_path, tmp_path, require_augment=True)
     assert cloud.canonical_source_groups == assets.canonical_source_groups
     assert cloud.holdout_lock == assets.holdout_lock
-    for mirror, local in (
-        (cloud.ctrp_augment, assets.ctrp_augment),
-        (cloud.prism_augment, assets.prism_augment),
+    for mirror, filename in (
+        (cloud.ctrp_augment, "ctrpv2_train_augment.csv.gz"),
+        (cloud.prism_augment, "prism_train_augment.csv.gz"),
     ):
+        local = pd.read_csv(MIRRORS / filename)
         assert mirror["window_valid"].dtype == bool
         pd.testing.assert_frame_equal(
             mirror, local[mirror.columns].reset_index(drop=True), check_dtype=False, atol=1e-6
@@ -240,6 +248,18 @@ def test_cloud_mirrors(
     sample.to_csv(tmp_path / "prism_train_augment.csv.gz", index=False)
     preferred = load_stage3_assets(PROCESSED, tmp_path, tmp_path)
     assert preferred.prism_augment["window_valid"].tolist() == [False, False, True, True, False]
+
+
+def test_parquet_group_mapping_is_ordered_and_unambiguous(tmp_path: Path) -> None:
+    master = tmp_path / "gdsc2_master.parquet"
+    bundle = SimpleNamespace(cell_ids=["b", "a"])
+    rows = pd.DataFrame({"cell_line_uid": ["a", "b"], "canonical_source_group": ["x", "y"]})
+    rows.to_parquet(master)
+    assert data_bridge._canonical_groups(master, bundle) == ["y", "x"]
+    rows.loc[2] = ["a", "z"]
+    rows.to_parquet(master)
+    with pytest.raises(ValueError, match="ambiguous"):
+        data_bridge._canonical_groups(master, bundle)
 
 
 @pytest.mark.parametrize("offline", [False, True])
