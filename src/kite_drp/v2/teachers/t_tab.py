@@ -81,7 +81,7 @@ def build_inner_fold_views(
         "fm_pca": fit_fold_svd(fm, in_tr, n_pca_fm)[0],
         "panel_mu": b.panel_mu,
         "panel_dna": np.column_stack((b.panel_mu, cna, burden)),
-        "lineage": b.lineage_onehot,
+        "lineage": np.where((b.lineage_onehot[in_tr] != 0).any(axis=0), b.lineage_onehot, 0.0),
         "target_drug_feats": _target_features(assets),
     }
     if assets.hallmark_weights is not None:
