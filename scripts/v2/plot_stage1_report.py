@@ -79,7 +79,9 @@ def main() -> None:
     )
     ax.set_ylim(-0.01, 0.42)
     ax.grid(True, alpha=0.28, linestyle="--")
-    ax.legend(fontsize=7.6, loc="center right", bbox_to_anchor=(0.99, 0.36), frameon=True, framealpha=0.92)
+    ax.legend(
+        fontsize=7.6, loc="center right", bbox_to_anchor=(0.99, 0.36), frameon=True, framealpha=0.92
+    )
 
     # Panel B: Net KD Gain (Delta Pooled Per-Drug SCC with 95% Bootstrap CI)
     ax2 = axes[1]
@@ -159,7 +161,12 @@ def main() -> None:
             fontsize=8.2,
             fontweight="bold",
             color="#b91c1c",
-            bbox={"boxstyle": "round,pad=0.12", "facecolor": "white", "edgecolor": "none", "alpha": 0.75},
+            bbox={
+                "boxstyle": "round,pad=0.12",
+                "facecolor": "white",
+                "edgecolor": "none",
+                "alpha": 0.75,
+            },
         )
 
     ax2.axhline(0.0, color="#111827", linewidth=1.0)

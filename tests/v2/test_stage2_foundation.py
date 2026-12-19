@@ -42,7 +42,11 @@ def test_fit_domain_restriction_excludes_non_pool_cells(tmp_path: Path) -> None:
         }
     )
     compounds = pd.DataFrame(
-        {"compound_uid": ["c1", "c2"], "target_genes": [["EGFR"], ["TP53"]], "scaffold": [None, None]}
+        {
+            "compound_uid": ["c1", "c2"],
+            "target_genes": [["EGFR"], ["TP53"]],
+            "scaffold": [None, None],
+        }
     )
     labels = pd.DataFrame(
         [
@@ -109,7 +113,7 @@ def test_fit_domain_restriction_excludes_non_pool_cells(tmp_path: Path) -> None:
 def test_legacy_eval_metrics_scores_constant_pred_zero_and_rejects_nan() -> None:
     rng = np.random.default_rng(42)
     rows = []
-    for i in range(15):
+    for _ in range(15):
         y1 = float(rng.uniform(0.0, 1.0))
         y2 = float(rng.uniform(0.0, 1.0))
         rows.append({"compound_uid": "D1", "y_true": y1, "y_pred": y1})
@@ -127,7 +131,7 @@ def test_legacy_eval_metrics_scores_constant_pred_zero_and_rejects_nan() -> None
 
 
 def test_centered_ndcg_eliminates_pan_cytotoxic_drug_shortcut() -> None:
-    """Naive DrugMean has high Raw NDCG@5 (~0.9) on pan-cytotoxic drugs, but drops on Centered-NDCG@5."""
+    """Naive DrugMean scores well on raw pan-cytotoxic NDCG@5 but drops after centering."""
     rng = np.random.default_rng(123)
     n_cells, n_drugs = 30, 40
     # 5 pan-cytotoxic drugs have baseline 0.90; 35 drugs have baseline 0.10..0.30
@@ -227,7 +231,9 @@ def test_stage2_baseline_suite_synthetic_smoke() -> None:
     rng = np.random.default_rng(17)
     n_cells, n_drugs, n_ge, n_panel = 50, 14, 150, 24
     z = rng.normal(size=(n_cells, 4)).astype(np.float32)
-    ge = (z @ rng.normal(size=(4, n_ge)) + 0.3 * rng.normal(size=(n_cells, n_ge))).astype(np.float32)
+    ge = (z @ rng.normal(size=(4, n_ge)) + 0.3 * rng.normal(size=(n_cells, n_ge))).astype(
+        np.float32
+    )
     cnv = rng.normal(size=(n_cells, n_ge)).astype(np.float32)
     panel_mu = (rng.uniform(size=(n_cells, n_panel)) < 0.15).astype(np.float32)
     w_d = rng.normal(scale=0.15, size=(4, n_drugs)).astype(np.float32)

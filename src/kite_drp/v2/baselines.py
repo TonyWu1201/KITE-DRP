@@ -39,7 +39,8 @@ from kite_drp.v2.metrics import (
     evaluate_predictions,
     paired_comparison,
 )
-from kite_drp.v2.phase0_probe import EdgeBottleneckStudent, _seed_everything as _set_seed
+from kite_drp.v2.phase0_probe import EdgeBottleneckStudent
+from kite_drp.v2.phase0_probe import _seed_everything as _set_seed
 from kite_drp.v2.student_inputs import (
     V2DatasetBundle,
     build_fold_features,
@@ -69,7 +70,7 @@ def load_optional_l1000_indices(
     if not p.is_file():
         return None
     payload = json.loads(p.read_text(encoding="utf-8"))
-    l1000_genes = set(g.upper() for g in payload.get("l1000", {}).get("genes", []))
+    l1000_genes = {g.upper() for g in payload.get("l1000", {}).get("genes", [])}
     idxs = [i for i, g in enumerate(ge_genes) if g.upper() in l1000_genes]
     return np.asarray(idxs, dtype=np.int64) if len(idxs) >= 10 else None
 
@@ -468,22 +469,31 @@ class LegacyB0BilinearNet(nn.Module):
             nn.Linear(panel_dim, d_model), nn.LayerNorm(d_model), nn.GELU(), nn.Dropout(dropout)
         )
         self.cell_head = nn.Sequential(
-            nn.Linear(d_model * 3, d_model), nn.LayerNorm(d_model), nn.GELU(), nn.Linear(d_model, d_model)
+            nn.Linear(d_model * 3, d_model),
+            nn.LayerNorm(d_model),
+            nn.GELU(),
+            nn.Linear(d_model, d_model),
         )
         self.drug_head = nn.Sequential(
-            nn.Linear(drug_dim, d_model), nn.LayerNorm(d_model), nn.GELU(), nn.Dropout(dropout), nn.Linear(d_model, d_model)
+            nn.Linear(drug_dim, d_model),
+            nn.LayerNorm(d_model),
+            nn.GELU(),
+            nn.Dropout(dropout),
+            nn.Linear(d_model, d_model),
         )
         self.drug_bias = nn.Parameter(torch.zeros(1))
         self.scale = 1.0 / math.sqrt(d_model)
 
     def forward(self, ge_p: Tensor, cnv_p: Tensor, mu_p: Tensor, drug_f: Tensor) -> Tensor:
-        z_c = self.cell_head(torch.cat([self.ge_proj(ge_p), self.cnv_proj(cnv_p), self.mu_proj(mu_p)], dim=-1))
+        z_c = self.cell_head(
+            torch.cat([self.ge_proj(ge_p), self.cnv_proj(cnv_p), self.mu_proj(mu_p)], dim=-1)
+        )
         z_d = self.drug_head(drug_f)
         return (z_c @ z_d.T) * self.scale + self.drug_bias
 
 
 class LegacyT0CrossAttnNet(nn.Module):
-    """v1 T0 Multimodal Cross-Attention baseline (GE/CNV/MU tokens + Drug query + 0-hop DTI) on 1 - AUC."""
+    """v1 T0 cross-attention with GE/CNV/MU tokens, drug query and 0-hop DTI on 1 - AUC."""
 
     def __init__(
         self,
@@ -548,7 +558,9 @@ def _train_torch_matrix_model(
 ) -> tuple[np.ndarray, np.ndarray]:
     _set_seed(seed)
     model = model.to(device)
-    y_all = torch.tensor(np.nan_to_num(bundle.y_matrix, nan=0.0), dtype=torch.float32, device=device)
+    y_all = torch.tensor(
+        np.nan_to_num(bundle.y_matrix, nan=0.0), dtype=torch.float32, device=device
+    )
     m_all = torch.tensor(bundle.obs_mask.astype(np.float32), dtype=torch.float32, device=device)
 
     opt = torch.optim.AdamW(model.parameters(), lr=lr, weight_decay=weight_decay)
@@ -593,7 +605,9 @@ def _train_torch_matrix_model(
     model.eval()
     with torch.no_grad():
         va_pred = torch.clamp(forward_fn(model, val_idx), 0.0, 1.0).cpu().numpy().astype(np.float32)
-        te_pred = torch.clamp(forward_fn(model, test_idx), 0.0, 1.0).cpu().numpy().astype(np.float32)
+        te_pred = (
+            torch.clamp(forward_fn(model, test_idx), 0.0, 1.0).cpu().numpy().astype(np.float32)
+        )
     return va_pred, te_pred
 
 
@@ -702,10 +716,16 @@ def run_single_fold_baselines(
 
     # 1. Zero-baselines (shortcut detectors)
     _rec("Naive_DrugMean", lambda: predict_naive_drug_mean(bundle, train_idx, test_idx))
-    _rec("Naive_LineageDrugMean", lambda: predict_naive_lineage_drug_mean(bundle, train_idx, test_idx))
+    _rec(
+        "Naive_LineageDrugMean",
+        lambda: predict_naive_lineage_drug_mean(bundle, train_idx, test_idx),
+    )
 
     # 2. Full-omics linear / DrEval benchmarks
-    _rec("Ridge_FullGE", lambda: predict_ridge_matrix(ge_z, bundle, train_idx, test_idx, alpha=5000.0))
+    _rec(
+        "Ridge_FullGE",
+        lambda: predict_ridge_matrix(ge_z, bundle, train_idx, test_idx, alpha=5000.0),
+    )
 
     enet_x = (
         np.concatenate([feats["teacher_ge_hvg"], hallmark_scores], axis=1)
@@ -755,7 +775,9 @@ def run_single_fold_baselines(
     ge_pw_t = torch.tensor(ge_pw, dtype=torch.float32, device=device)
     cnv_pw_t = torch.tensor(cnv_pw, dtype=torch.float32, device=device)
     mu_t = torch.tensor(bundle.panel_mu, dtype=torch.float32, device=device)
-    b0 = LegacyB0BilinearNet(ge_pw.shape[1], cnv_pw.shape[1], bundle.panel_mu.shape[1], drug_tab.shape[1])
+    b0 = LegacyB0BilinearNet(
+        ge_pw.shape[1], cnv_pw.shape[1], bundle.panel_mu.shape[1], drug_tab.shape[1]
+    )
     _, b0_te = _train_torch_matrix_model(
         b0,
         lambda m, idx: m(ge_pw_t[idx], cnv_pw_t[idx], mu_t[idx], drug_f_t),
@@ -799,7 +821,10 @@ def run_single_fold_baselines(
 
     # 5. Clinical low-cost Scratch baselines (S0, S1-64, S1-128, S2-L1000)
     s0_x = feats["student_tiers"]["S0_DNA_Only"]
-    _rec("S0_DNA_Only__Ridge", lambda: predict_ridge_matrix(s0_x, bundle, train_idx, test_idx, alpha=500.0))
+    _rec(
+        "S0_DNA_Only__Ridge",
+        lambda: predict_ridge_matrix(s0_x, bundle, train_idx, test_idx, alpha=500.0),
+    )
 
     tier_runs: list[tuple[str, np.ndarray]] = [
         ("S0_DNA_Only__MLP_Scratch", s0_x),
@@ -1037,7 +1062,7 @@ def run_stage2_baseline_suite(
                         }
                     )
             df_pool = pd.concat(pooled_frames[m_name], ignore_index=True)
-            # Compute exact fold-safe pooled centered metrics using each fold's training drug reference
+            # Historical pooled summary. Fold-wise drug references are reported separately.
             ev_pool = evaluate_predictions(df_pool, min_cells_per_drug=10, min_drugs_per_cell=10)
             pooled_evals[m_name] = ev_pool
             models_summary[m_name] = {
@@ -1099,7 +1124,6 @@ def run_stage2_baseline_suite(
                 vals_15 = []
                 for lk in lco_keys:
                     # Read directly from fold meta files for exact 15-fold mean/sd
-                    seed_num = protocol_results[lk]["seed"]
                     for fid in range(protocol_results[lk]["n_folds"]):
                         mp = folds_dir / f"{lk}_fold{fid}_meta.json"
                         fm = json.loads(mp.read_text(encoding="utf-8"))

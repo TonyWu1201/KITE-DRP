@@ -1,4 +1,6 @@
-"""Download & build all Stage 2 external data assets (DepMap 24Q4, Hallmark 50+, L1000, TCGA 8-cancer, I-SPY2).
+"""Download and build Stage 2 external assets.
+
+Includes DepMap 24Q4, Hallmark 50+, L1000, TCGA 8-cancer and I-SPY2.
 
 Designed to run on Colab High-RAM CPU (zero GPU compute units!) or locally with network access.
 Writes compact, SHA-256-locked tensors into ``--out-dir`` (default ``data/processed/v2``) and
@@ -113,7 +115,9 @@ def main() -> None:
 
             cat = fetch_depmap_24q4_urls()
             if not model_24q4.is_file() and "Model.csv" in cat:
-                model_24q4 = download_file_stream(cat["Model.csv"]["download_url"], rdir / "depmap_24q4" / "Model_24Q4.csv")
+                model_24q4 = download_file_stream(
+                    cat["Model.csv"]["download_url"], rdir / "depmap_24q4" / "Model_24Q4.csv"
+                )
             if not expr_24q4.is_file() and "OmicsExpressionProteinCodingGenesTPMLogp1.csv" in cat:
                 expr_24q4 = download_file_stream(
                     cat["OmicsExpressionProteinCodingGenesTPMLogp1.csv"]["download_url"],

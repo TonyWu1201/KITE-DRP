@@ -15,7 +15,8 @@ def main() -> None:
     gdsc_summary = build_gdsc2_master_labels()
     print(
         f"  GDSC2: {gdsc_summary['n_pairs']} pairs | {gdsc_summary['n_cells']} cells | "
-        f"{gdsc_summary['n_drugs']} drugs | {gdsc_summary['n_canonical_source_groups']} source groups"
+        f"{gdsc_summary['n_drugs']} drugs | "
+        f"{gdsc_summary['n_canonical_source_groups']} source groups"
     )
     for sp_name, info in gdsc_summary["split_audit"].items():
         print(
@@ -23,7 +24,9 @@ def main() -> None:
             f"passed={info['passed']}"
         )
 
-    print("[WP2] Aligning CTRPv2 & PRISM common-concentration-window 1 - AUC and locking holdout...")
+    print(
+        "[WP2] Aligning CTRPv2 & PRISM common-concentration-window 1 - AUC and locking holdout..."
+    )
     ext_lock = build_and_lock_external_screens()
     print(
         f"  CTRPv2: aug={ext_lock['ctrpv2']['train_augment']['n_pairs']} pairs "
