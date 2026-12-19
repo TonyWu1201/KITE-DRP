@@ -299,6 +299,37 @@ def _ridge(b, f: FoldSplit, l1000: np.ndarray) -> dict:
     }
 
 
+def _group_mapping(assets) -> dict:
+    """Compare the original pair-table partition with the canonical split partition.
+
+    The training bridge replaces bundle.cell_source_groups with canonical IDs.
+    Its exported identity check alone cannot audit the original source_group column.
+    """
+    b = assets.bundle
+    rows = b.pairs[["cell_line_uid", "source_group"]].drop_duplicates()
+    _require(
+        not rows.isna().any().any()
+        and not rows["cell_line_uid"].duplicated().any()
+        and set(rows["cell_line_uid"]) == set(b.cell_ids),
+        "Incomplete or ambiguous raw source-group assignments",
+    )
+    raw = rows.set_index("cell_line_uid")["source_group"].reindex(b.cell_ids).astype(str).tolist()
+    canonical = list(assets.canonical_source_groups)
+    _require(
+        all(g.strip() for g in raw)
+        and len(raw) == len(canonical)
+        and len(set(raw)) == len(set(canonical)) == len(set(zip(raw, canonical, strict=True))),
+        "Raw and canonical source groups split or merge cells",
+    )
+    return {
+        "n_cells": len(raw),
+        "n_raw_groups": len(set(raw)),
+        "n_canonical_groups": len(set(canonical)),
+        "n_identical_ids": sum(a == b for a, b in zip(raw, canonical, strict=True)),
+        "partition_equivalent": True,
+    }
+
+
 def _teachers(e: Evidence, protocol: dict) -> dict:
     ts = e.json("strict_teacher_summary.json")
     _require(
@@ -714,6 +745,7 @@ def _collect(e: Evidence, exp: Experiment, teachers: dict, l1000: np.ndarray) ->
 def _summarize(e: Evidence, data: Path, witness: dict, cache: Path) -> tuple[dict, tuple]:
     first, second, full = _gates(e)
     exp, protocol = _experiment(e, data)
+    mapping = _group_mapping(exp.assets)
     teachers = _teachers(e, protocol)
     fm_summary = _fm_summary(e, exp, protocol)
     genes = exp.assets.bundle.ge_genes
@@ -773,6 +805,7 @@ def _summarize(e: Evidence, data: Path, witness: dict, cache: Path) -> tuple[dic
         "runtime": runtime,
         "development_overlap": OVERLAP,
         "strict_teacher_audits": teachers["audits"],
+        "source_group_mapping": mapping,
         "anchor_methods": {
             "super": "Historical Stage 3 test predictions. No strict refit substitution.",
             "fullge": "Stage 2 train-standardized GE Ridge, alpha 5000.",
@@ -805,7 +838,42 @@ def _diagnostic_receipts(e: Evidence) -> dict:
         _require(_matches(row["protocols"], recomputed), "FM figures do not match fold means")
         info["fm_ablation"] = recomputed
     if "d1_gate.json" not in e.files:
-        _require("m2_gate.json" not in e.files, "M2 receipt without D1")
+        _require(
+            "m2_gate.json" not in e.files
+            and m.get("d1_passed") is not True
+            and m.get("m2_passed") is not True
+            and not m["results"].get("m2")
+            and not m["results"].get("m3"),
+            "M2 receipt without D1",
+        )
+        failures = []
+        for fold in m["results"]["d1"]:
+            row = e.receipt(f"results/d1/{fold}.json")
+            _require(
+                fold in S0_FOLDS
+                and row["fold"] == fold
+                and row["code"] == m["code"]
+                and set(row["entries"]) == set(d1()),
+                "Unbound partial D1 fold",
+            )
+            for label, entry in row["entries"].items():
+                metrics = entry["metrics"]
+                params, size = metrics.get("deploy_params"), metrics.get("int8_bytes")
+                _require(
+                    type(params) is int
+                    and params > 0
+                    and type(size) is int
+                    and size > 0
+                    and metrics["budget_passed"] is (params <= 650_000 and size <= 850_000),
+                    "Inconsistent D1 deployment receipt",
+                )
+                if not metrics["budget_passed"]:
+                    failures.append(
+                        {"fold": fold, "label": label, "deploy_params": params, "int8_bytes": size}
+                    )
+        if failures:
+            info["stop"] = "D1 deployment budget failed. No M3 release."
+            info["deployment_failures"] = failures
         return info
     sig = m["contract"]
     first = e.receipt("d1_gate.json", sig)

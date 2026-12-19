@@ -261,7 +261,7 @@ def _one_batch(
                 raise ValueError(f"Invalid paired-statistics cache: {path.name}")
             return saved["result"]
     stats = statistics.source_group_scc_comparisons(
-        predictions, y, groups, fold_ids, pairs, n_boot=n_boot, seed=0
+        predictions, y, groups, fold_ids, pairs, n_boot=n_boot, seed=0, complete_draws=True
     )
     result = {b: cleaned(stats[a, b]) for a, b in pairs}
     if path is not None:
@@ -689,6 +689,9 @@ def analyze(
         "method": (
             "SCC difference A minus B. Resample source groups jointly across seeds. "
             "Re-rank predictions and targets within each fold and drug on every draw. "
+            "Condition on all folds having at least one eligible drug. Keep the first "
+            "n_boot estimable draws in the seed-0 stream, with up to 500 extra attempts. "
+            "Also report the interval from the first n_boot attempts and rejection counts. "
             "Two-sided Wilcoxon on source-group jackknife pseudovalues is approximate. "
             "Fold and drug tests are separate diagnostics. BH per protocol, comparison "
             "family (16 controls, 8 panels) and level. Missing p-values reserve p=1 positions."

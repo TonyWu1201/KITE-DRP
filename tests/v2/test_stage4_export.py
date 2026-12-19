@@ -12,6 +12,7 @@ from zipfile import ZipFile
 import numpy as np
 import pytest
 import torch
+from scripts.v2 import analyze_stage4 as analyze
 from scripts.v2 import export_stage4 as export
 from scripts.v2 import reproduce_stage4_peer as peer
 from scripts.v2.run_stage3_fm_ablation import ridge_inputs
@@ -87,7 +88,7 @@ def work(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> SimpleNamespace:
     return SimpleNamespace(exp=exp, out=out, oof=oof, orig=orig, contract=protocol_hash(exp, orig))
 
 
-def _run(work, fold, run, teacher_sha: str) -> tuple[dict, str]:
+def _run(work, fold, run, teacher_sha: str, *, over_budget=False) -> tuple[dict, str]:
     folder = work.out / "runs" / fold.fold_name / run.slug
     panel, pred, model = (folder / name for name in ("panel.json", "student.pred.npz", "model.pt"))
     indices = list(range(run.k))
@@ -109,6 +110,11 @@ def _run(work, fold, run, teacher_sha: str) -> tuple[dict, str]:
     )
     model.write_bytes(b"private model")
     marker = folder / "metrics.json"
+    deployment = {
+        "budget_passed": not over_budget,
+        "deploy_params": 500000,
+        "int8_bytes": 850001 if over_budget else 625000,
+    }
     ctx = FoldRun(work.exp, fold, work.out, torch.device("cpu"), {}, {run.teacher: teacher_sha})
     meta = publish(
         marker,
@@ -123,7 +129,7 @@ def _run(work, fold, run, teacher_sha: str) -> tuple[dict, str]:
             "teacher_sha256": teacher_sha,
             "checkpoint": model.name,
             "validation": {"per_drug_scc": 0.4, "z_centered_ndcg5": 0.5},
-            "deployment": {"budget_passed": True},
+            "deployment": deployment,
         },
         [model, pred, panel],
     )
@@ -135,12 +141,12 @@ def _run(work, fold, run, teacher_sha: str) -> tuple[dict, str]:
         "teacher_sha256": teacher_sha,
         "pred_sha256": sha256_file(pred),
         "student_sha256": sha256_file(model),
-        "metrics": {"per_drug_scc": 0.1},
+        "metrics": {"per_drug_scc": 0.1, **deployment},
     }
     return entry, meta["contract"]
 
 
-def _failed_d1(work) -> None:
+def _failed_d1(work, *, budget_stop=False) -> None:
     write_summary(
         work.out / "protocol.json",
         {
@@ -178,7 +184,9 @@ def _failed_d1(work) -> None:
         )
         entries, contracts = {}, {}
         for label, run in d1().items():
-            entries[label], contracts[label] = _run(work, fold, run, sha)
+            entries[label], contracts[label] = _run(
+                work, fold, run, sha, over_budget=budget_stop and label == "D1/S0_Lite"
+            )
             path, marker = peer._paths(work.out, run.variant, name)
             write_arrays(
                 path,
@@ -205,6 +213,8 @@ def _failed_d1(work) -> None:
             },
             [],
         )
+        if budget_stop:
+            return  # A failed size check occurs before the aggregate D1 receipt.
     first = work.out / "d1_gate.json"
     publish(first, {"contract": work.contract, "passed": False, "paired": {}}, _d1_files(work.out))
     publish(
@@ -217,6 +227,24 @@ def _failed_d1(work) -> None:
         },
         [first],
     )
+
+
+def test_partial_d1_budget_archive_roundtrip_does_not_unlock_m3(work: SimpleNamespace) -> None:
+    _failed_d1(work, budget_stop=True)
+    write_summary(work.out / "runtime.json", {"status": "stopped_at_d1_budget", "exit_code": 1})
+    archive = export.export_evidence(work.out, work.exp, work.oof)
+    out = work.out / "report"
+    with pytest.raises(ValueError, match="Incomplete"):
+        analyze.run(archive, out)
+    result = analyze.run(archive, out, partial=True)
+    assert result["status"] == "PARTIAL" and "gate" not in result
+    assert result["reported_by_export"]["d1_passed"] is None
+    assert result["reported_by_export"]["m2_passed"] is None
+    assert result["reported_by_export"]["results"]["m3"] == []
+    assert result["diagnostics"]["deployment_failures"] == [
+        {"fold": S0_FOLDS[0], "label": "D1/S0_Lite", "deploy_params": 500000, "int8_bytes": 850001}
+    ]
+    assert not (out / analyze.BUNDLE).exists()
 
 
 def test_failed_d1_exports_only_verified_required_fields(work: SimpleNamespace) -> None:

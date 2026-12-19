@@ -253,6 +253,49 @@ def test_source_group_scc_recomputes_ranks_across_seeds_and_handles_ties() -> No
     )
 
 
+def test_m4_retains_original_draws_and_tops_up_only_inestimable_folds() -> None:
+    groups = np.arange(10)
+    folds = np.repeat(["small", "large"], [4, 6])
+    y = np.arange(10.0)[:, None]
+    a = np.array([2, 1, 3, 2, 4, 6, 4, 8, 7, 1])[:, None]
+    b = np.ones_like(a)
+    args = ({"a": a, "b": b}, y, groups, folds, [("a", "b"), ("b", "b")])
+    options = {"n_boot": 80, "seed": 0, "min_cells_per_drug": 2}
+    fixed = source_group_scc_comparisons(*args, **options)[("a", "b")]
+    batch = source_group_scc_comparisons(*args, **options, complete_draws=True)
+    result = batch[("a", "b")]
+    weights = np.random.default_rng(0).multinomial(10, np.full(10, 0.1), 160)
+    differences = np.array([_brute_force_scc(y, a, groups, folds, w) for w in weights])
+    accepted = np.flatnonzero(np.isfinite(differences))[:80]
+    assert len(accepted) == result["n_boot_valid"] == 80
+    assert result["n_boot_attempted"] == accepted[-1] + 1 > 80
+    assert result["n_boot_rejected"] == accepted[-1] + 1 - 80
+    assert result["initial_fixed_draws"]["n_boot_valid"] == fixed["n_boot_valid"] < 80
+    for field in ("ci_low", "ci_high"):
+        assert result["initial_fixed_draws"][field] == pytest.approx(fixed[field])
+    np.testing.assert_allclose(
+        [result["ci_low"], result["ci_high"]],
+        np.quantile(differences[accepted], [0.025, 0.975]),
+    )
+    assert result["wilcoxon_p"] == pytest.approx(fixed["wilcoxon_p"])
+    assert result["delta_mean"] == pytest.approx(fixed["delta_mean"])
+    constant = batch[("b", "b")]
+    assert constant["n_boot_attempted"] == result["n_boot_attempted"]
+    assert constant["ci_high"] == constant["ci_low"] == 0
+
+
+def test_m4_bound_exhaustion_and_nonfinite_fail_closed() -> None:
+    from kite_drp.v2.distill.statistics import _completed_interval
+
+    values = np.array([0.2, np.nan, np.nan, np.nan, 0.3, np.nan])
+    mask = np.isfinite(values)
+    result = _completed_interval(values, mask, 3)
+    assert result["n_boot_valid"] == 2 < result["n_boot"] == 3
+    assert result["n_boot_attempted"] == 6 and result["n_boot_rejected"] == 4
+    with pytest.raises(ValueError, match="non-finite"):
+        _completed_interval(values, np.ones(6, dtype=bool), 3)
+
+
 def test_bootstrap_rejects_unpaired_predictions_and_missing_groups() -> None:
     y = np.arange(12.0).reshape(6, 2)
     bad = y.copy()

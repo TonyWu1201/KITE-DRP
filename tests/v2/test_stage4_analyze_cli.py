@@ -10,6 +10,7 @@ from types import SimpleNamespace
 from zipfile import ZipFile
 
 import numpy as np
+import pandas as pd
 import pytest
 from scripts.v2 import analyze_stage4 as cli
 from scripts.v2.export_stage4 import MANIFEST, SCHEMA, verify_evidence
@@ -76,6 +77,48 @@ def test_partial_never_reaches_local_inputs_or_gate(tmp_path, monkeypatch):
     path.with_suffix(".zip.sha256").write_text("wrong")
     with pytest.raises(ValueError, match="Transport SHA"):
         cli.run(path, out, partial=True)
+
+
+def test_raw_source_groups_require_a_bijection_before_a_canonical_audit():
+    pairs = pd.DataFrame(
+        {"cell_line_uid": ["c2", "c1", "c1", "c3"], "source_group": ["a", "a", "a", "b"]}
+    )
+    assets = SimpleNamespace(
+        bundle=SimpleNamespace(pairs=pairs, cell_ids=["c1", "c2", "c3"]),
+        canonical_source_groups=["x", "x", "y"],
+    )
+    proof = cli._group_mapping(assets)
+    assert proof["partition_equivalent"] and proof["n_identical_ids"] == 0
+    assert proof["n_raw_groups"] == proof["n_canonical_groups"] == 2
+    for bad in (["x", "y", "x"], ["x", "x", "x"], ["x", "y", "z"]):
+        assets.canonical_source_groups = bad
+        with pytest.raises(ValueError, match="split or merge"):
+            cli._group_mapping(assets)
+    pairs.loc[2, "source_group"] = "unexpected"
+    with pytest.raises(ValueError, match="ambiguous"):
+        cli._group_mapping(assets)
+
+
+def test_d1_deployment_stop_exports_evidence_without_claiming_a_paired_result():
+    fold = cli.S0_FOLDS[0]
+    m = {"results": {"d1": [fold]}, "code": "fixture", "d1_passed": None}
+    entries = {
+        k: {"metrics": {"deploy_params": 600000, "int8_bytes": 800000, "budget_passed": True}}
+        for k in cli.d1()
+    }
+    metrics = entries["D1/S0_Lite"]["metrics"]
+    metrics.update(int8_bytes=850001, budget_passed=False)
+    row = {"fold": fold, "code": m["code"], "entries": entries}
+    e = SimpleNamespace(manifest=m, files={}, receipt=lambda name: row)
+    result = cli._diagnostic_receipts(e)
+    assert "No M3 release" in result["stop"] and "d1" not in result and "gate" not in result
+    assert result["deployment_failures"][0]["int8_bytes"] == 850001
+    metrics.update(budget_passed=True)
+    with pytest.raises(ValueError, match="deployment receipt"):
+        cli._diagnostic_receipts(e)
+    m["m2_passed"] = True
+    with pytest.raises(ValueError, match="without D1"):
+        cli._diagnostic_receipts(e)
 
 
 def test_failed_gate_discloses_scores_but_cannot_issue_g3():

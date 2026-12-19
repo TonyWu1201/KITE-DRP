@@ -45,9 +45,24 @@ PACKAGES = (
 )
 
 
-def _command(args, *, cwd=None, env=None, capture=False, check=True):
+def _command(args, *, cwd=None, env=None, capture=False, check=True, error_tail=None):
+    argv = [str(x) for x in args]
+    if error_tail is not None:
+        # M2 runs for hours. Forward its stderr live and retain only the last nonempty line.
+        with subprocess.Popen(
+            argv, cwd=cwd, env=env, text=True, stderr=subprocess.PIPE, errors="replace"
+        ) as process:
+            try:
+                for line in process.stderr:
+                    sys.stderr.write(line)
+                    if line.strip():
+                        error_tail[:] = [line.strip()]
+                return process.wait()
+            except BaseException:
+                process.kill()
+                raise
     result = subprocess.run(
-        [str(x) for x in args],
+        argv,
         cwd=cwd,
         env=env,
         text=True,
@@ -155,6 +170,87 @@ def _paths(args, repo: Path, project: Path):
     return out, [x for pair in common.items() for x in pair], fm
 
 
+def _receipt_hash(record: dict | list) -> str:
+    """Mirror the locked runner's JSON digest in this standalone launcher."""
+    return hashlib.sha256(json.dumps(record, sort_keys=True, allow_nan=False).encode()).hexdigest()
+
+
+def _d1_budget_stop(out: Path, error_tail: list[str]) -> bool:
+    """Recognize only this invocation's budget exception and sealed D1 evidence."""
+    tiers = ("S0_Lite", "S1_128_Lite")
+    failed = next(
+        (
+            t
+            for t in tiers
+            if error_tail == [f"ValueError: D1 model outside deployment limits: {t}"]
+        ),
+        None,
+    )
+    if failed is None or any(
+        (out / name).exists()
+        for name in ("d1_gate.json", "m2_gate.json", "m3_complete.json", "results/m2", "results/m3")
+    ):
+        return False
+    try:
+        protocol = json.loads((out / "protocol.json").read_bytes())
+        if protocol["code"] != TRAINING_COMMIT:
+            return False
+        found = False
+        for i in range(5):
+            fold = f"p1_lco_s0_f{i}"
+            path = out / "results/d1" / f"{fold}.json"
+            if not path.is_file():
+                continue
+            if found:
+                return False  # The locked runner cannot evaluate another fold after this stop.
+            row = json.loads(path.read_bytes())
+            if (
+                row.pop("record_sha256", None) != _receipt_hash(row)
+                or row["code"] != TRAINING_COMMIT
+                or row["fold"] != fold
+                or row["choices"] != {}
+                or row["artifacts"] != {}
+                or set(row["entries"]) != {"D1/" + t for t in tiers}
+            ):
+                return False
+            contracts = {}
+            for tier in tiers:
+                label = "D1/" + tier
+                entry = row["entries"][label]
+                spec = protocol["protocol"]["diagnostics"][label]
+                selector = "hvg" if tier == "S1_128_Lite" else "attr"
+                slug = f"{tier}-{selector}-distill-{_receipt_hash(spec)[:14]}"
+                if entry["spec"] != spec or entry["slug"] != slug:
+                    return False
+                raw = (out / "runs" / fold / slug / "metrics.json").read_bytes()
+                meta = json.loads(raw)
+                ok = entry["metrics"]["budget_passed"]
+                if (
+                    hashlib.sha256(raw).hexdigest() != entry["record_sha256"]
+                    or meta.pop("record_sha256", None) != _receipt_hash(meta)
+                    or meta["code"] != TRAINING_COMMIT
+                    or meta["fold"] != fold
+                    or meta["slug"] != slug
+                    or meta["spec"] != spec
+                    or not isinstance(ok, bool)
+                    or meta["deployment"]["budget_passed"] is not ok
+                    or meta["teacher_sha256"] != entry["teacher_sha256"]
+                    or meta["artifacts"]["student.pred.npz"] != entry["pred_sha256"]
+                    or meta["artifacts"][meta["checkpoint"]] != entry["student_sha256"]
+                ):
+                    return False
+                contracts[label] = meta["contract"]
+                if not ok and not found:
+                    if tier != failed:
+                        return False
+                    found = True
+            if row["contract"] != _receipt_hash(["d1", {}, contracts]):
+                return False
+        return found
+    except (OSError, ValueError, TypeError, KeyError, AttributeError):
+        return False
+
+
 def _run_stages(args, repo, project, start, fields, *, colab):
     out, paths, fm = _paths(args, repo, project)
     record = out / "runtime.json"
@@ -170,7 +266,7 @@ def _run_stages(args, repo, project, start, fields, *, colab):
         "OMP_NUM_THREADS": "2",
     }
 
-    def script(name, *extra, check=True):
+    def script(name, *extra, check=True, error_tail=None):
         print(
             "[Stage 4]", name, *[str(x) for x in extra if str(x) in STAGES], "--resume", flush=True
         )
@@ -179,6 +275,7 @@ def _run_stages(args, repo, project, start, fields, *, colab):
             cwd=repo,
             env=env,
             check=check,
+            error_tail=error_tail,
         )
 
     device = "cpu" if args.stage not in CUDA_STAGES else args.device
@@ -198,12 +295,26 @@ def _run_stages(args, repo, project, start, fields, *, colab):
             for step in stages:
                 fields["active_stage"] = step
                 _record(record, fields, start)
-                code = script("run_stage4_students", "--stage", step, *training, check=False)
+                error_tail = [] if step == "m2" else None
+                code = script(
+                    "run_stage4_students",
+                    "--stage",
+                    step,
+                    *training,
+                    check=False,
+                    error_tail=error_tail,
+                )
                 if code == 4 and step == "m2":
                     fields["status"] = "stopped_at_gate"
                     print("[STOP] M2 rejected production. Exporting diagnostic evidence only.")
                     break
                 if code != 0:
+                    if step == "m2" and _d1_budget_stop(out, error_tail):
+                        fields["status"] = "stopped_at_d1_budget"
+                        print(
+                            "[STOP] D1 exceeded its deployment budget. Exporting partial evidence."
+                        )
+                        break
                     raise RuntimeError(f"{step} exited {code}. Resume with the same notebook.")
                 if step == "m2":
                     gate = json.loads((out / "m2_gate.json").read_text(encoding="utf-8"))

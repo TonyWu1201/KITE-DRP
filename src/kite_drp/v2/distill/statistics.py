@@ -95,6 +95,27 @@ class _Scores:
     draws: np.ndarray
     folds: np.ndarray
     drugs: np.ndarray
+    estimable: np.ndarray
+
+
+def _completed_interval(samples: np.ndarray, estimable: np.ndarray, target: int) -> dict:
+    """Keep the first target estimable draws, with the original fixed-draw CI alongside.
+
+    The mask is shared by every comparison and computed from responses and group
+    multiplicities only. A failed model prediction is never grounds for a redraw.
+    Exhausting the bounded reserve leaves the shortfall visible to the gate.
+    """
+    if not np.array_equal(np.isfinite(samples), estimable):
+        raise ValueError("Unexpected non-finite prediction contrast on an estimable draw")
+    kept = np.flatnonzero(estimable)[:target]
+    attempted = int(kept[-1]) + 1 if kept.size == target else len(samples)
+    return {
+        **_interval(samples[kept]),
+        "n_boot": target,
+        "n_boot_attempted": attempted,
+        "n_boot_rejected": attempted - int(kept.size),
+        "initial_fixed_draws": _interval(samples[:target]),
+    }
 
 
 def _scc_scores(
@@ -128,6 +149,7 @@ def _scc_scores(
         np.fill_diagonal(weights[:, 1 + n_boot :], 0.0)
     del counts
     scores = np.zeros((len(models), weights.shape[1]))
+    estimable = np.ones(n_boot, dtype=bool)
     per_fold = np.empty((len(models), n_folds))
     per_drug = np.full((len(models), n_folds, n_drugs), np.nan)
     for f in range(n_folds):
@@ -164,13 +186,17 @@ def _scc_scores(
         if not valid_drugs[0]:
             raise ValueError(f"No eligible drugs in fold {f}")
         # A draw losing a whole fold cannot estimate the equal-fold mean.
+        estimable &= valid_drugs[1 : 1 + n_boot] > 0
         sums[:, valid_drugs == 0] = np.nan
         sums /= valid_drugs.clip(1)
         per_fold[:, f] = sums[:, 0]
         scores += sums / n_folds
     eligible = np.isfinite(per_drug[0]).any(axis=0)
     drug_scores = np.nanmean(per_drug[:, :, eligible], axis=1)
-    return {name: _Scores(scores[m], per_fold[m], drug_scores[m]) for m, name in enumerate(models)}
+    return {
+        name: _Scores(scores[m], per_fold[m], drug_scores[m], estimable)
+        for m, name in enumerate(models)
+    }
 
 
 def source_group_scc_comparisons(
@@ -183,6 +209,7 @@ def source_group_scc_comparisons(
     n_boot: int = 5000,
     seed: int = 0,
     min_cells_per_drug: int = 10,
+    complete_draws: bool = False,
 ) -> dict[tuple[str, str], dict]:
     """Compare multiple models using the same grouped draws and each model only once.
 
@@ -195,6 +222,10 @@ def source_group_scc_comparisons(
     group jackknife pseudovalues because a single cell has no per-drug SCC. These
     are approximate influence-based tests. Fold and drug diagnostics are separate.
     Apply BH-FDR across the prespecified family of reported p-values.
+
+    M4 can request a fixed number of estimable replicates. Continue the same
+    random stream for at most 500 additional draws, retaining the original
+    fixed-attempt interval too. M0 and D1 keep their original fixed attempts.
     """
     if not comparisons:
         return {}
@@ -212,12 +243,14 @@ def source_group_scc_comparisons(
             arrays[key] = matrix
             keys.append(key)
         replicas[name] = keys
+    reserve = min(n_boot, 500) if complete_draws else 0
+    total = n_boot + reserve
     raw = _scc_scores(
         arrays,
         y_true,
         source_groups,
         fold_ids,
-        n_boot,
+        total,
         seed,
         min_cells_per_drug,
         jackknife=True,
@@ -227,6 +260,7 @@ def source_group_scc_comparisons(
             np.mean([raw[k].draws for k in keys], axis=0),
             np.mean([raw[k].folds for k in keys], axis=0),
             np.mean([raw[k].drugs for k in keys], axis=0),
+            raw[keys[0]].estimable,
         )
         for name, keys in replicas.items()
     }
@@ -234,7 +268,13 @@ def source_group_scc_comparisons(
     for a, b in comparisons:
         first, second = scores[a], scores[b]
         delta = first.draws - second.draws
-        deletion = delta[1 + n_boot :]
+        draws = delta[1 : 1 + total]
+        interval = (
+            _completed_interval(draws, first.estimable, n_boot)
+            if complete_draws
+            else _interval(draws)
+        )
+        deletion = delta[1 + total :]
         n = len(deletion)
         pseudo = n * delta[0] - (n - 1) * deletion
         test = _signed_rank(pseudo)
@@ -249,7 +289,7 @@ def source_group_scc_comparisons(
             "n_source_groups": n,
             "wilcoxon_unit": "source_group_jackknife_pseudovalue",
             "seed": seed,
-            **_interval(delta[1 : 1 + n_boot]),
+            **interval,
             **test,
             "fold_level": _secondary(first.folds - second.folds),
             "drug_level": _secondary(first.drugs - second.drugs),
