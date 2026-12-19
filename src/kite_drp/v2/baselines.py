@@ -662,7 +662,7 @@ def _eval_pred_matrix(
         frame,
         drug_ref_mean=train_drug_mean,
         drug_ref_std=train_drug_std,
-        min_cells_per_drug=5,
+        min_cells_per_drug=10,
         min_drugs_per_cell=10,
     )
 

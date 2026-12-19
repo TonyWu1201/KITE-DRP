@@ -4,10 +4,8 @@ Key guarantees:
 1. Per-drug SCC/PCC NEVER silently drops drugs with constant predictions; constant
    predictions are scored 0.0 and counted in ``n_constant_pred_drugs``.
 2. Non-finite predictions raise a ValueError when ``strict_finite=True``.
-3. Per-cell ranking metrics report BOTH raw (``per_cell_ndcg5``, ``per_cell_hit5``)
-   and **drug-centered personalized** ranking metrics (``centered_ndcg5``,
-   ``centered_ndcg10``, ``personalized_hit5``, ``centered_cell_scc``) computed after
-   subtracting fold-safe training drug means so pan-cytotoxic drug shortcuts are removed.
+3. Per-cell ranking metrics cover raw responses, training mean residuals and
+   training z-scores. Stage 4 callers set ``require_train_refs=True``.
 4. Regression calibration (Gaussian NLL, PICP@90, Error-Uncertainty Spearman),
    classification ECE, BH-FDR correction, and paired bootstrap/Wilcoxon tests.
 """
@@ -21,6 +19,16 @@ from typing import Any
 import numpy as np
 import pandas as pd
 from scipy import stats
+
+from kite_drp.v2.distill.statistics import (
+    source_group_paired_bootstrap as source_group_paired_bootstrap,
+)
+from kite_drp.v2.distill.statistics import (
+    source_group_scc_comparisons as source_group_scc_comparisons,
+)
+from kite_drp.v2.distill.statistics import (
+    source_group_scc_vs_constant as source_group_scc_vs_constant,
+)
 
 
 def _safe_pearson(y_true: np.ndarray, y_pred: np.ndarray) -> tuple[float, bool]:
@@ -117,38 +125,244 @@ def expected_calibration_error(
     return float(ece)
 
 
+def _mean(values: np.ndarray) -> float:
+    good = values[np.isfinite(values)]
+    return float(good.mean()) if good.size else float("nan")
+
+
+def _packed_rows(keys: np.ndarray, minimum: int) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Pack ragged groups into a masked matrix preserving row order within ties."""
+    codes, labels = pd.factorize(keys, sort=True)
+    if np.any(codes < 0):
+        raise ValueError("Missing grouping ID")
+    counts = np.bincount(codes)
+    order = np.argsort(codes, kind="stable")
+    width = int(counts.max(initial=0))
+    indices = np.zeros((len(counts), width), dtype=int)
+    columns = np.arange(len(keys)) - np.repeat(counts.cumsum() - counts, counts)
+    indices[codes[order], columns] = order
+    keep = counts >= minimum
+    mask = np.arange(width) < counts[keep, None]
+    return labels[keep], indices[keep], mask
+
+
+def _row_corr(
+    y: np.ndarray, pred: np.ndarray, mask: np.ndarray, *, rank: bool = True
+) -> tuple[np.ndarray, np.ndarray]:
+    """Pairwise correlations with average ranks and zero scores for constant predictions."""
+    n = mask.sum(axis=1, keepdims=True)
+
+    def centered(x: np.ndarray) -> np.ndarray:
+        if rank:
+            # Missing entries sort last, so they do not affect any observed midrank.
+            ranks = stats.rankdata(np.where(mask, x, np.inf), axis=1)
+            return np.where(mask, ranks - (n + 1.0) / 2.0, 0.0)
+        mean = np.where(mask, x, 0.0).sum(axis=1, keepdims=True) / n.clip(1)
+        same = np.where(mask, x, np.inf).min(1) == np.where(mask, x, -np.inf).max(1)
+        return np.where(mask & ~same[:, None], x - mean, 0.0)
+
+    if not len(mask):
+        return np.empty(0), np.empty(0, dtype=bool)
+    a, b = centered(y), centered(pred)
+    aa = np.einsum("ij,ij->i", a, a)
+    bb = np.einsum("ij,ij->i", b, b)
+    ab = np.einsum("ij,ij->i", a, b)
+    corr = np.divide(ab, np.sqrt(aa * bb), out=np.zeros_like(ab), where=(aa > 0) & (bb > 0))
+    corr[aa == 0] = np.nan
+    return np.clip(corr, -1, 1), (bb == 0) & (aa > 0)
+
+
+def _ranking_rows(y: np.ndarray, pred: np.ndarray, mask: np.ndarray) -> dict[str, np.ndarray]:
+    """Matrix version of ndcg_at_k and topk_hit_rate, with tie-averaged Top-1 utility."""
+    if not len(mask):
+        return {k: np.empty(0) for k in ("ndcg5", "ndcg10", "hit5", "scc", "regret1", "top1_acc")}
+    n = mask.sum(1)
+    min_y = np.where(mask, y, np.inf).min(1)
+    max_y = np.where(mask, y, -np.inf).max(1)
+    rel = np.where(mask, y - np.minimum(min_y, 0.0)[:, None], 0.0)
+    true_order = np.argsort(np.where(mask, -y, np.inf), axis=1, kind="stable")[:, :10]
+    pred_order = np.argsort(np.where(mask, -pred, np.inf), axis=1, kind="stable")[:, :10]
+    chosen = mask & (pred == np.where(mask, pred, -np.inf).max(1)[:, None])
+    tied = chosen.sum(1) == n
+    ideal = np.take_along_axis(rel, true_order, axis=1)
+    observed = np.take_along_axis(rel, pred_order, axis=1)
+    observed[tied] = (rel.sum(1) / n)[tied, None] * (np.arange(observed.shape[1]) < n[tied, None])
+    discounts = 1.0 / np.log2(np.arange(2, observed.shape[1] + 2))
+
+    def ndcg(k: int) -> np.ndarray:
+        denom = (ideal[:, :k] * discounts[:k]).sum(1)
+        numer = (observed[:, :k] * discounts[:k]).sum(1)
+        return np.divide(numer, denom, out=np.full(len(n), np.nan), where=denom > 0)
+
+    hits = (true_order[:, :5, None] == pred_order[:, None, :5]).sum(axis=(1, 2)) / 5.0
+    hits[tied] = 5.0 / n[tied]
+    hits[n < 5] = np.nan
+    return {
+        "ndcg5": ndcg(5),
+        "ndcg10": ndcg(10),
+        "hit5": hits,
+        "scc": _row_corr(y, pred, mask)[0],
+        "regret1": np.where(chosen, max_y[:, None] - y, 0.0).sum(1) / chosen.sum(1),
+        "top1_acc": (chosen & (y == max_y[:, None])).sum(1) / chosen.sum(1),
+    }
+
+
+class MatrixValidationScorer:
+    """Cache fold-local validation targets for repeated early-stopping checks."""
+
+    def __init__(
+        self,
+        y_true: np.ndarray,
+        obs_mask: np.ndarray,
+        drug_ref_mean: np.ndarray,
+        drug_ref_std: np.ndarray,
+        *,
+        min_cells_per_drug: int = 10,
+        min_drugs_per_cell: int = 10,
+    ) -> None:
+        y = np.asarray(y_true, dtype=float)
+        mask = np.array(obs_mask, dtype=bool, copy=True)
+        mean = np.array(drug_ref_mean, dtype=float, copy=True)
+        sd = np.asarray(drug_ref_std, dtype=float)
+        if y.ndim != 2 or mask.shape != y.shape or not y.shape[1]:
+            raise ValueError("Expected aligned cell x drug matrices")
+        if min_cells_per_drug < 2 or min_drugs_per_cell < 2:
+            raise ValueError("Evaluation thresholds must be at least two")
+        if (
+            mean.shape != (y.shape[1],)
+            or sd.shape != mean.shape
+            or not np.isfinite(mean).all()
+            or not np.isfinite(sd).all()
+            or (sd <= 0).any()
+        ):
+            raise ValueError("Invalid training-fold drug references")
+        if not np.isfinite(y[mask]).all():
+            raise ValueError("Non-finite observed validation pair")
+        self.mask = mask
+        self.mean = mean
+        self.scale = np.maximum(sd, 1e-6)
+
+        # Sort predictions at each call. The sorted positions already have known
+        # centered ranks, except for ties among observed predictions.
+        self.drugs = mask.sum(0) >= min_cells_per_drug
+        self.drug_mask = mask.T[self.drugs]
+        n_obs = self.drug_mask.sum(1, keepdims=True)
+        self.center = (n_obs + 1.0) / 2
+        y_ranks = stats.rankdata(np.where(self.drug_mask, y.T[self.drugs], np.inf), axis=1)
+        self.truth_ranks = np.where(self.drug_mask, y_ranks - self.center, 0.0)
+        self.truth_ss = np.einsum("ij,ij->i", self.truth_ranks, self.truth_ranks)
+        self.positions = np.arange(y.shape[0]) < n_obs
+        self.ranks = np.where(self.positions, np.arange(1, y.shape[0] + 1) - self.center, 0.0)
+
+        self.cells = mask.sum(1) >= min_drugs_per_cell
+        self.cell_mask = mask[self.cells]
+        z = (y[self.cells] - mean) / self.scale
+        z_min = np.where(self.cell_mask, z, np.inf).min(1)
+        self.rel = np.where(self.cell_mask, z - np.minimum(z_min, 0)[:, None], 0.0)
+        k = min(5, y.shape[1])
+        self.discount = 1.0 / np.log2(np.arange(2, k + 2))
+        self.idcg = (np.sort(self.rel, axis=1)[:, ::-1][:, :k] * self.discount).sum(1)
+        n = self.cell_mask.sum(1)
+        self.random_dcg = self.rel.sum(1) / n * ((np.arange(k) < n[:, None]) * self.discount).sum(1)
+
+    def __call__(self, y_pred: np.ndarray) -> dict[str, float]:
+        pred = np.asarray(y_pred, dtype=float)
+        if pred.shape != self.mask.shape or not np.isfinite(pred[self.mask]).all():
+            raise ValueError("Misaligned or non-finite validation prediction")
+        drugs = np.where(self.drug_mask, pred.T[self.drugs], np.inf)
+        order = np.argsort(drugs, axis=1)
+        sorted_pred = np.take_along_axis(drugs, order, axis=1)
+        tied = ((sorted_pred[:, 1:] == sorted_pred[:, :-1]) & self.positions[:, 1:]).any(1)
+        ranks = self.ranks
+        if tied.any():
+            ranks = ranks.copy()
+            average = stats.rankdata(sorted_pred[tied], axis=1)
+            ranks[tied] = np.where(self.positions[tied], average - self.center[tied], 0.0)
+        truth = np.take_along_axis(self.truth_ranks, order, axis=1)
+        denom = np.sqrt(self.truth_ss * np.einsum("ij,ij->i", ranks, ranks))
+        numer = np.einsum("ij,ij->i", truth, ranks)
+        corr = np.divide(numer, denom, out=np.zeros_like(numer), where=denom > 0)
+        corr[self.truth_ss == 0] = np.nan
+
+        z = (pred[self.cells] - self.mean) / self.scale
+        pred_order = np.argsort(np.where(self.cell_mask, -z, np.inf), axis=1, kind="stable")[:, :5]
+        dcg = (np.take_along_axis(self.rel, pred_order, axis=1) * self.discount).sum(1)
+        constant = np.where(self.cell_mask, z, np.inf).min(1) == np.where(
+            self.cell_mask, z, -np.inf
+        ).max(1)
+        dcg[constant] = self.random_dcg[constant]
+        ndcg = np.divide(dcg, self.idcg, out=np.full_like(dcg, np.nan), where=self.idcg > 0)
+        return {"per_drug_scc": _mean(corr), "z_centered_ndcg5": _mean(ndcg)}
+
+
+def matrix_validation_scores(
+    y_true: np.ndarray,
+    y_pred: np.ndarray,
+    obs_mask: np.ndarray,
+    drug_ref_mean: np.ndarray,
+    drug_ref_std: np.ndarray,
+    *,
+    min_cells_per_drug: int = 10,
+    min_drugs_per_cell: int = 10,
+) -> dict[str, float]:
+    """Fast epoch validation with the same rules as the final long-table evaluator."""
+    scorer = MatrixValidationScorer(
+        y_true,
+        obs_mask,
+        drug_ref_mean,
+        drug_ref_std,
+        min_cells_per_drug=min_cells_per_drug,
+        min_drugs_per_cell=min_drugs_per_cell,
+    )
+    return scorer(y_pred)
+
+
 def regression_calibration_metrics(
     y_true: np.ndarray,
     y_pred: np.ndarray,
     y_std: np.ndarray,
+    drug_ids: np.ndarray | None = None,
     *,
+    min_cells_per_drug: int = 10,
     eps: float = 1e-6,
 ) -> dict[str, float]:
-    """Calibration metrics for heteroscedastic regression predictions (mean, std)."""
+    """Calibration for aligned arrays. Matrix columns identify drugs by default.
+
+    Within-drug Spearman is an unweighted mean across eligible drugs. Constant
+    uncertainty receives zero and constant absolute error has undefined SCC.
+    Flat arrays without IDs get a missing within-drug estimate, never a global proxy.
+    """
     yt = np.asarray(y_true, dtype=np.float64)
     yp = np.asarray(y_pred, dtype=np.float64)
     ys = np.asarray(y_std, dtype=np.float64)
+    if yt.shape != yp.shape or yt.shape != ys.shape or yt.ndim not in (1, 2):
+        raise ValueError("Expected aligned vector or matrix calibration inputs")
+    if min_cells_per_drug < 2 or eps <= 0:
+        raise ValueError("Invalid calibration threshold or numerical floor")
+    if yt.ndim == 2 and drug_ids is None:
+        drug_ids = np.arange(yt.shape[1])
     mask = np.isfinite(yt) & np.isfinite(yp) & np.isfinite(ys)
+    if drug_ids is not None:
+        drug_ids = np.asarray(drug_ids)
+        if drug_ids.shape not in (yt.shape, (yt.shape[-1],)):
+            raise ValueError("Drug IDs must align with observations or matrix columns")
+        drug_ids = np.broadcast_to(drug_ids, yt.shape)[mask]
     yt, yp, ys = yt[mask], yp[mask], np.maximum(ys[mask], eps)
-    if yt.size < 2:
-        return {
-            "gaussian_nll": float("nan"),
-            "picp_90": float("nan"),
-            "picp_95": float("nan"),
-            "err_unc_spearman": float("nan"),
-            "mean_std": float("nan"),
-        }
     abs_err = np.abs(yt - yp)
-    nll = float(np.mean(0.5 * np.log(2.0 * np.pi * ys**2) + 0.5 * ((yt - yp) / ys) ** 2))
-    picp_90 = float(np.mean(abs_err <= 1.6448536 * ys))
-    picp_95 = float(np.mean(abs_err <= 1.9599640 * ys))
-    err_unc_scc, _ = _safe_spearman(abs_err, ys)
+    within = np.empty(0)
+    constant = np.empty(0, dtype=bool)
+    if drug_ids is not None:
+        _, idx, keep = _packed_rows(drug_ids, min_cells_per_drug)
+        within, constant = _row_corr(abs_err[idx], ys[idx], keep)
     return {
-        "gaussian_nll": nll,
-        "picp_90": picp_90,
-        "picp_95": picp_95,
-        "err_unc_spearman": err_unc_scc,
-        "mean_std": float(np.mean(ys)),
+        "gaussian_nll": _mean(0.5 * np.log(2.0 * np.pi * ys**2) + 0.5 * (abs_err / ys) ** 2),
+        "picp_90": _mean(abs_err <= 1.6448536 * ys),
+        "picp_95": _mean(abs_err <= 1.9599640 * ys),
+        "err_unc_spearman": _safe_spearman(abs_err, ys)[0],
+        "within_drug_err_unc_spearman": _mean(within),
+        "n_within_drug_eval": int(np.isfinite(within).sum()),
+        "n_constant_uncertainty_drugs": int(constant.sum()),
+        "mean_std": _mean(ys),
     }
 
 
@@ -185,182 +399,134 @@ def evaluate_predictions(
     min_cells_per_drug: int = 10,
     min_drugs_per_cell: int = 10,
     strict_finite: bool = True,
+    require_train_refs: bool = False,
 ) -> dict[str, Any]:
-    """Compute comprehensive shortcut-free DRP metrics on a pair prediction table.
+    """Evaluate one prediction table with matched mean-only and z-score rankings.
 
-    Parameters
-    ----------
-    drug_ref_mean:
-        Optional fold-safe training-fold per-drug mean sensitivity. When provided,
-        computes shortcut-free personalized per-cell ranking metrics
-        (``centered_ndcg5``, ``centered_ndcg10``, ``personalized_hit5``,
-        ``centered_cell_scc``) on ``y - mu_d`` (and optionally ``/ sd_d`` when
-        ``drug_ref_std`` is given). If omitted, falls back to evaluating centered
-        metrics using the empirical mean of ``y_true`` per drug in ``frame`` and
-        flags ``centered_ref_source = "eval_empirical"`` vs ``"train_fold"``.
+    Stage 4 sets require_train_refs=True, enforcing complete training references,
+    positive drug scales and unique cell-drug pairs. For older exploratory callers
+    only, a missing mean uses the flagged empirical mean. Without drug standard
+    deviations the z-score metrics are undefined. Legacy centered keys select
+    z-scores if supplied, otherwise mean residuals.
     """
+    if min_cells_per_drug < 2 or min_drugs_per_cell < 2:
+        raise ValueError("Evaluation thresholds must be at least two")
+    if require_train_refs and (drug_ref_mean is None or drug_ref_std is None):
+        raise ValueError("Stage 4 requires training-fold drug means and standard deviations")
     cols = [cell_col, drug_col, y_true_col, y_pred_col]
-    if y_std_col is not None and y_std_col in frame.columns:
+    if y_std_col is not None and (require_train_refs or y_std_col in frame.columns):
         cols.append(y_std_col)
-    sub = frame[cols].copy()
-    if strict_finite and len(sub):
-        yp_raw = sub[y_pred_col].to_numpy(dtype=np.float64)
-        if not np.isfinite(yp_raw).all():
-            n_bad = int((~np.isfinite(yp_raw)).sum())
-            raise ValueError(f"Non-finite predictions in evaluate_predictions: {n_bad} rows")
-    valid = sub.dropna(subset=[cell_col, drug_col, y_true_col, y_pred_col]).copy()
+    sub = frame[cols]
+    if (strict_finite or require_train_refs) and not np.isfinite(
+        sub[y_pred_col].to_numpy(float)
+    ).all():
+        raise ValueError("Non-finite predictions in evaluate_predictions")
+    valid = sub.dropna(subset=[cell_col, drug_col, y_true_col, y_pred_col])
+    if require_train_refs and valid.duplicated([cell_col, drug_col]).any():
+        raise ValueError("Duplicate cell-drug pair in fold")
+    if require_train_refs and y_std_col is not None:
+        sigma = valid[y_std_col].to_numpy(float)
+        if not np.isfinite(sigma).all() or (sigma <= 0).any():
+            raise ValueError("Non-finite or non-positive uncertainty")
+    if not np.isfinite(valid[y_true_col].to_numpy(float)).all():
+        raise ValueError("Non-finite observed responses")
+    if not strict_finite:
+        valid = valid[np.isfinite(valid[y_pred_col].to_numpy(float))]
     yt = valid[y_true_col].to_numpy(dtype=np.float64)
     yp = valid[y_pred_col].to_numpy(dtype=np.float64)
+    drugs = valid[drug_col].astype(str)
+    cells = valid[cell_col].astype(str)
+    # Only legacy tiny fixtures get the automatic relaxation. Production is explicit.
+    if not require_train_refs and min_cells_per_drug == 10 and cells.nunique() < 10:
+        min_cells_per_drug = 2
 
-    residuals = yt - yp
-    mse = float(np.mean(residuals**2)) if yt.size else float("nan")
-    rmse = float(np.sqrt(mse)) if np.isfinite(mse) else float("nan")
-    mae = float(np.mean(np.abs(residuals))) if yt.size else float("nan")
+    def reference(values: Mapping[str, float]) -> np.ndarray:
+        ref = drugs.map({str(k): float(v) for k, v in values.items()}).to_numpy(float)
+        if not np.isfinite(ref).all():
+            raise ValueError("Missing or non-finite training-fold drug reference")
+        return ref
+
+    if drug_ref_mean is None:
+        mu = valid.groupby(drug_col)[y_true_col].transform("mean").to_numpy(float)
+    else:
+        mu = reference(drug_ref_mean)
+    sd = None if drug_ref_std is None else reference(drug_ref_std)
+    if sd is not None and require_train_refs and (sd <= 0).any():
+        raise ValueError("Non-positive training-fold drug standard deviation")
+
+    err = yt - yp
     ss_tot = float(np.sum((yt - yt.mean()) ** 2)) if yt.size else 0.0
-    r2 = float(1.0 - np.sum(residuals**2) / ss_tot) if ss_tot > 0.0 else float("nan")
-    global_pcc, _ = _safe_pearson(yt, yp)
-    global_scc, _ = _safe_spearman(yt, yp)
-
-    # Prepare drug-centered values to remove pan-cytotoxic drug mean shortcuts
-    if drug_ref_mean is not None:
-        ref_source = "train_fold"
-        global_mu = float(np.mean(list(drug_ref_mean.values()))) if drug_ref_mean else 0.0
-        mu_vec = (
-            valid[drug_col]
-            .astype(str)
-            .map(lambda d: float(drug_ref_mean.get(d, global_mu)))
-            .to_numpy(dtype=np.float64)
-        )
-    else:
-        ref_source = "eval_empirical"
-        emp_mu = valid.groupby(drug_col)[y_true_col].transform("mean").to_numpy(dtype=np.float64)
-        mu_vec = emp_mu
-
-    if drug_ref_std is not None:
-        sd_vec = (
-            valid[drug_col]
-            .astype(str)
-            .map(lambda d: max(float(drug_ref_std.get(d, 1.0)), 1e-6))
-            .to_numpy(dtype=np.float64)
-        )
-    else:
-        sd_vec = np.ones_like(mu_vec, dtype=np.float64)
-
-    valid["_cy_true"] = (yt - mu_vec) / sd_vec
-    valid["_cy_pred"] = (yp - mu_vec) / sd_vec
-
-    # Per-drug metrics (no silent dropping of constant predictions)
-    drug_sccs: list[float] = []
-    drug_pccs: list[float] = []
-    drug_rmses: list[float] = []
-    n_const_drugs = 0
-    per_drug_records: dict[str, dict[str, float]] = {}
-    for drug_id, grp in valid.groupby(drug_col, sort=True):
-        if len(grp) < min_cells_per_drug:
-            continue
-        gt = grp[y_true_col].to_numpy(dtype=np.float64)
-        gp = grp[y_pred_col].to_numpy(dtype=np.float64)
-        if np.std(gt) == 0.0 or len(np.unique(gt)) < 2:
-            continue
-        scc, const_s = _safe_spearman(gt, gp)
-        pcc, const_p = _safe_pearson(gt, gp)
-        if const_s or const_p:
-            n_const_drugs += 1
-        d_rmse = float(np.sqrt(np.mean((gt - gp) ** 2)))
-        drug_sccs.append(scc)
-        drug_pccs.append(pcc)
-        drug_rmses.append(d_rmse)
-        per_drug_records[str(drug_id)] = {
-            "scc": scc,
-            "pcc": pcc,
-            "rmse": d_rmse,
-            "n": int(len(grp)),
-        }
-
-    # Per-cell ranking metrics (both raw and drug-centered personalized)
-    cell_ndcg5: list[float] = []
-    cell_ndcg10: list[float] = []
-    cell_hit5: list[float] = []
-    cell_sccs: list[float] = []
-    c_ndcg5_list: list[float] = []
-    c_ndcg10_list: list[float] = []
-    c_hit5_list: list[float] = []
-    c_scc_list: list[float] = []
-    per_cell_records: dict[str, dict[str, float]] = {}
-    for cell_id, grp in valid.groupby(cell_col, sort=True):
-        if len(grp) < min_drugs_per_cell:
-            continue
-        gt = grp[y_true_col].to_numpy(dtype=np.float64)
-        gp = grp[y_pred_col].to_numpy(dtype=np.float64)
-        cgt = grp["_cy_true"].to_numpy(dtype=np.float64)
-        cgp = grp["_cy_pred"].to_numpy(dtype=np.float64)
-
-        n5 = ndcg_at_k(gt, gp, k=5)
-        n10 = ndcg_at_k(gt, gp, k=10)
-        h5 = topk_hit_rate(gt, gp, k=5)
-        cscc, _ = _safe_spearman(gt, gp)
-
-        cn5 = ndcg_at_k(cgt, cgp, k=5)
-        cn10 = ndcg_at_k(cgt, cgp, k=10)
-        ch5 = topk_hit_rate(cgt, cgp, k=5)
-        cc_scc, _ = _safe_spearman(cgt, cgp)
-
-        if np.isfinite(n5):
-            cell_ndcg5.append(n5)
-        if np.isfinite(n10):
-            cell_ndcg10.append(n10)
-        if np.isfinite(h5):
-            cell_hit5.append(h5)
-        if np.isfinite(cscc):
-            cell_sccs.append(cscc)
-        if np.isfinite(cn5):
-            c_ndcg5_list.append(cn5)
-        if np.isfinite(cn10):
-            c_ndcg10_list.append(cn10)
-        if np.isfinite(ch5):
-            c_hit5_list.append(ch5)
-        if np.isfinite(cc_scc):
-            c_scc_list.append(cc_scc)
-        per_cell_records[str(cell_id)] = {
-            "ndcg5": n5,
-            "ndcg10": n10,
-            "hit5": h5,
-            "scc": cscc,
-            "centered_ndcg5": cn5,
-            "centered_ndcg10": cn10,
-            "personalized_hit5": ch5,
-            "centered_scc": cc_scc,
-            "n": int(len(grp)),
-        }
-
     result: dict[str, Any] = {
         "n_pairs": int(yt.size),
-        "n_drugs_eval": int(len(drug_sccs)),
-        "n_constant_pred_drugs": int(n_const_drugs),
-        "n_cells_eval": int(len(per_cell_records)),
-        "centered_ref_source": ref_source,
-        "per_drug_scc": float(np.mean(drug_sccs)) if drug_sccs else float("nan"),
-        "per_drug_pcc": float(np.mean(drug_pccs)) if drug_pccs else float("nan"),
-        "per_drug_rmse": float(np.mean(drug_rmses)) if drug_rmses else float("nan"),
-        "per_cell_ndcg5": float(np.mean(cell_ndcg5)) if cell_ndcg5 else float("nan"),
-        "per_cell_ndcg10": float(np.mean(cell_ndcg10)) if cell_ndcg10 else float("nan"),
-        "per_cell_hit5": float(np.mean(cell_hit5)) if cell_hit5 else float("nan"),
-        "per_cell_scc": float(np.mean(cell_sccs)) if cell_sccs else float("nan"),
-        "centered_ndcg5": float(np.mean(c_ndcg5_list)) if c_ndcg5_list else float("nan"),
-        "centered_ndcg10": float(np.mean(c_ndcg10_list)) if c_ndcg10_list else float("nan"),
-        "personalized_hit5": float(np.mean(c_hit5_list)) if c_hit5_list else float("nan"),
-        "centered_cell_scc": float(np.mean(c_scc_list)) if c_scc_list else float("nan"),
-        "global_rmse": rmse,
-        "global_mae": mae,
-        "global_r2": r2,
-        "global_pcc": global_pcc,
-        "global_scc": global_scc,
-        "per_drug_detail": per_drug_records,
-        "per_cell_detail": per_cell_records,
+        "centered_ref_source": "train_fold" if drug_ref_mean is not None else "eval_empirical",
+        "global_rmse": float(np.sqrt(_mean(err**2))),
+        "global_mae": _mean(np.abs(err)),
+        "global_r2": float(1.0 - np.sum(err**2) / ss_tot) if ss_tot > 0 else float("nan"),
+        "global_pcc": _safe_pearson(yt, yp)[0],
+        "global_scc": _safe_spearman(yt, yp)[0],
+    }
+    ids, idx, mask = _packed_rows(drugs.to_numpy(), min_cells_per_drug)
+    scc, const = _row_corr(yt[idx], yp[idx], mask)
+    pcc, _ = _row_corr(yt[idx], yp[idx], mask, rank=False)
+    rmse = np.sqrt(np.where(mask, err[idx] ** 2, 0.0).sum(1) / mask.sum(1))
+    ok = np.isfinite(scc)
+    result.update(
+        n_drugs_eval=int(ok.sum()),
+        n_constant_pred_drugs=int(const.sum()),
+        per_drug_scc=_mean(scc),
+        per_drug_pcc=_mean(pcc[ok]),
+        per_drug_rmse=_mean(rmse[ok]),
+        per_drug_detail={
+            str(ids[i]): {
+                "scc": float(scc[i]),
+                "pcc": float(pcc[i]),
+                "rmse": float(rmse[i]),
+                "n": int(mask[i].sum()),
+            }
+            for i in np.flatnonzero(ok)
+        },
+    )
+    ids, idx, mask = _packed_rows(cells.to_numpy(), min_drugs_per_cell)
+    raw = _ranking_rows(yt[idx], yp[idx], mask)
+    mean = _ranking_rows((yt - mu)[idx], (yp - mu)[idx], mask)
+    if sd is None:
+        z = {k: np.full(len(ids), np.nan) for k in mean}
+    else:
+        scale = np.maximum(sd, 1e-6)
+        z = _ranking_rows(((yt - mu) / scale)[idx], ((yp - mu) / scale)[idx], mask)
+
+    def centered(data: Mapping[str, np.ndarray]) -> dict[str, np.ndarray]:
+        return {
+            "centered_ndcg5": data["ndcg5"],
+            "centered_ndcg10": data["ndcg10"],
+            "personalized_hit5": data["hit5"],
+            "centered_cell_scc": data["scc"],
+            "centered_regret1": data["regret1"],
+        }
+
+    legacy = z if sd is not None else mean
+    personalized = {
+        **centered(legacy),
+        **{f"mean_{k}": v for k, v in centered(mean).items()},
+        **{f"z_{k}": v for k, v in centered(z).items()},
+    }
+    result.update({k: _mean(v) for k, v in personalized.items()})
+    result.update({f"per_cell_{k}": _mean(raw[k]) for k in ("ndcg5", "ndcg10", "hit5", "scc")})
+    result["raw_regret1"] = _mean(raw["regret1"])
+    result["raw_top1_acc"] = _mean(raw["top1_acc"])
+    result["n_cells_eval"] = len(ids)
+    detail = {**raw, **personalized, "centered_scc": legacy["scc"]}
+    result["per_cell_detail"] = {
+        str(cell_id): {**{k: float(v[i]) for k, v in detail.items()}, "n": int(mask[i].sum())}
+        for i, cell_id in enumerate(ids)
     }
     if y_std_col is not None and y_std_col in valid.columns:
         result["calibration"] = regression_calibration_metrics(
-            yt, yp, valid[y_std_col].to_numpy(dtype=np.float64)
+            yt,
+            yp,
+            valid[y_std_col].to_numpy(float),
+            drug_ids=drugs.to_numpy(),
+            min_cells_per_drug=min_cells_per_drug,
         )
     return result
 

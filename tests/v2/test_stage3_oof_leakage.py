@@ -217,16 +217,25 @@ def test_outer_perturbation_is_bitwise_invariant(
         cache, "fit_predict_per_drug_lgbm", partial(cache.fit_predict_per_drug_lgbm, n_estimators=6)
     )
     base = _build(assets, tmp_path)
-    assert neural.call_count == elastic.call_count == 5
-    for call in neural.call_args_list:
-        train, stop, (held, val, test) = call.args[4:]
-        np.testing.assert_array_equal(val, VAL)
-        np.testing.assert_array_equal(test, TEST)
+    assert neural.call_count == elastic.call_count == 5 + 10
+    excluded = set()
+    for i, call in enumerate(neural.call_args_list):
+        train, stop, parts = call.args[4:]
+        if i < 5:
+            held, val, test = parts
+            np.testing.assert_array_equal(val, VAL)
+            np.testing.assert_array_equal(test, TEST)
+        else:
+            assert len(parts) == 2
+            held = np.concatenate(parts)
+            assert not set(groups[parts[0]]) & set(groups[parts[1]])
+            excluded.add(frozenset(held))
         assert set(np.r_[train, stop, held]) == set(TRAIN)
         assert not set(groups[train]) & set(groups[stop])
         assert not set(groups[held]) & set(groups[np.r_[train, stop]])
         for screen in ("ctrpv2", "prism"):
             assert set(call.kwargs["cross_screen_data"][screen][0]) == set(train)
+    assert len(excluded) == 10
     assert len(base["leakage_audit"]) == 6 and all(base["leakage_audit"].values())
     assert len(base["pillar_test_metrics"]) == 4
     for row in (base["super_test_metrics"], *base["pillar_test_metrics"].values()):
@@ -294,6 +303,62 @@ def test_outer_perturbation_is_bitwise_invariant(
         assert (a["pillar_weights"] >= 0).all() and a["pillar_weights"].sum() == pytest.approx(1)
 
 
+def test_strict_nested_zero_self_label_delta(
+    assets: Stage3Assets, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Exercise real tabular, neural, simplex and alignment paths, including source siblings."""
+    monkeypatch.setattr(
+        cache, "fit_predict_per_drug_lgbm", partial(cache.fit_predict_per_drug_lgbm, n_estimators=6)
+    )
+    assert CONFIG.strict_nested_stacking and CONFIG.save_pillar_oof
+    b = assets.bundle
+    _build(assets, tmp_path)
+    groups = np.asarray(assets.canonical_source_groups)
+    with np.load(_npz(tmp_path)) as base:
+        ids = base["inner_fold_id"]
+        assert base["strict_nested_stacking"].item() is True
+        assert set(ids) == set(range(5))
+        for prefix, rows in (("oof", TRAIN), ("val", VAL), ("test", TEST)):
+            assert base[f"{prefix}_pred_pillars"].shape == (4, len(rows), D)
+        for i, which in enumerate(("one_pair", "one_cell", "whole_source")):
+            k = (i + 2) % 5
+            row = TRAIN[np.flatnonzero(ids == k)[0]]
+            y = b.y_matrix.copy()
+            if which == "one_pair":
+                y[row, 1] += 8
+            elif which == "one_cell":
+                y[row] += 8
+            else:
+                y[groups == groups[row]] += 8
+            changed = replace(assets, bundle=replace(b, y_matrix=y))
+            _build(changed, tmp_path / which)
+            with np.load(_npz(tmp_path / which)) as other:
+                # Positive control: the perturbation reached the outer training labels.
+                assert not np.array_equal(base["drug_ref_mean"], other["drug_ref_mean"])
+                for name in ("oof_pred_super", "oof_std_super", "oof_cell_latent"):
+                    left, right = base[name][ids == k], other[name][ids == k]
+                    delta = np.max(np.abs(left - right))
+                    assert delta == 0.0 and left.tobytes() == right.tobytes(), (which, name)
+                for name in (
+                    "nested_pillar_weights",
+                    "nested_drug_ref_std",
+                    "nested_drug_ref_mean",
+                ):
+                    np.testing.assert_array_equal(base[name][k], other[name][k])
+                np.testing.assert_array_equal(base["drug_lookup_table"], other["drug_lookup_table"])
+                np.testing.assert_array_equal(
+                    base["oof_pred_pillars"][:, ids == k], other["oof_pred_pillars"][:, ids == k]
+                )
+    legacy = replace(CONFIG, strict_nested_stacking=False, save_pillar_oof=False)
+    with pytest.raises(ValueError, match="contract mismatch"):
+        _build(assets, tmp_path, config=legacy)
+    _build(assets, tmp_path / "legacy", config=legacy)
+    with np.load(_npz(tmp_path / "legacy")) as old:
+        assert not old["strict_nested_stacking"] and "oof_pred_pillars" not in old
+    with pytest.raises(ValueError, match="at least three"):
+        replace(CONFIG, n_inner_folds=2)
+
+
 def test_split_and_holdout_checks_precede_fitting(assets: Stage3Assets, tmp_path: Path) -> None:
     for key, value in (
         ("holdout_cell_ids", assets.bundle.cell_ids[TRAIN[0]]),
@@ -353,7 +418,17 @@ def test_atomic_export_resume_and_contract_rejection(
 
     def run(*args: Any) -> tuple[cache.Arrays, cache.Arrays, list[int]]:
         args[-1]["backend"] = "stub"
-        return _predictions()
+        pillars, extra, epochs = _predictions()
+        b = assets.bundle
+        ids = (np.arange(len(TRAIN)) // 2) % 5
+        refs = [cache._drug_stats(b.y_matrix, b.obs_mask, TRAIN[ids != i]) for i in range(5)]
+        extra.update(
+            inner_fold_id=ids,
+            nested_pillar_weights=np.full((5, 2), 0.5),
+            nested_drug_ref_mean=np.stack([item[0] for item in refs]),
+            nested_drug_ref_std=np.stack([item[1] for item in refs]),
+        )
+        return pillars, extra, epochs
 
     calls = Mock(side_effect=run)
     monkeypatch.setattr(cache, "_run_inner_folds", calls)
@@ -491,13 +566,13 @@ def test_cli_promotes_winner_and_skips_all_five(
         "--splits-dir",
         root,
         "--n-inner-folds",
-        "2",
+        "3",
         "--device",
         "cpu",
         "--resume",
     ]
     cli.main(["--stage", "s0-ablation", "--probe-catboost", *options])
-    assert tab_calls.call_count == 5 * 2 and neural_calls.call_count == 5 * 3 * 2
+    assert tab_calls.call_count == 5 * 6 and neural_calls.call_count == 5 * 3 * 6
     decision = json.loads((tmp_path / "s0_ablation_decision.json").read_text())
     assert decision["winner"] == "t_fm" and decision["r3_fallback_triggered"]
     assert decision["selection_split"] == "val" and not decision["catboost_probe"]["available"]
@@ -511,7 +586,7 @@ def test_cli_promotes_winner_and_skips_all_five(
     tab_calls.reset_mock()
     neural_calls.reset_mock()
     cli.main(["--stage", "full-24", *options])
-    assert tab_calls.call_count == neural_calls.call_count == 19 * 2
+    assert tab_calls.call_count == neural_calls.call_count == 19 * 6
     summary = json.loads((tmp_path / "stage3_teacher_summary.json").read_text())
     assert summary["leakage_audit_summary"] == "24/24" and summary["neural_mode"] == "t_fm"
     assert set(summary["gbdt_backends"].values()) == {"stub"}

@@ -64,6 +64,12 @@ class OOFRunConfig:
     neural_config: NeuralTeacherConfig = field(default_factory=NeuralTeacherConfig)
     device: str = "auto"
     seed_base: int = 42
+    strict_nested_stacking: bool = True
+    save_pillar_oof: bool = True
+
+    def __post_init__(self) -> None:
+        if self.n_inner_folds < (3 if self.strict_nested_stacking else 2):
+            raise ValueError("Strict stacking needs at least three disjoint inner folds")
 
 
 def align_latent_procrustes(
@@ -142,7 +148,8 @@ def _check_split(assets: Stage3Assets, fold: FoldSplit) -> None:
     for a, b in combinations(parts, 2):
         for axis in (cells, groups):
             assert_disjoint_sets(a, axis[parts[a]], b, axis[parts[b]])
-    assert_holdout_untouched(cells[fold.train_idx], groups[fold.train_idx], assets.holdout_lock)
+    for idx in parts.values():
+        assert_holdout_untouched(cells[idx], groups[idx], assets.holdout_lock)
 
 
 def make_fold_contract(
@@ -275,6 +282,65 @@ def _tab_predictions(
     return preds, backend
 
 
+def _fixed_drug_anchor(drug_fused: np.ndarray, dim: int) -> np.ndarray:
+    """A deterministic coordinate system derived only from frozen drug descriptors."""
+    x = np.asarray(drug_fused, dtype=np.float64)
+    if x.ndim != 2 or not np.isfinite(x).all():
+        raise ValueError("Invalid frozen drug descriptors")
+    u, s, _ = np.linalg.svd(x - x.mean(axis=0), full_matrices=False)
+    basis = u[:, :dim] * s[:dim]
+    return np.pad(basis, ((0, 0), (0, dim - basis.shape[1]))).astype(np.float32)
+
+
+def _fit_partition(
+    assets: Stage3Assets,
+    drug_fused: np.ndarray,
+    bulk: np.ndarray,
+    in_tr: np.ndarray,
+    parts: list[np.ndarray],
+    seed: int,
+    config: OOFRunConfig,
+    tab: dict[str, Any],
+) -> tuple[Arrays, Any]:
+    """Fit each pillar once per exclusion set. A stop group never appears in predictions."""
+    b = assets.bundle
+    groups = np.asarray(assets.canonical_source_groups)
+    evaluate = np.concatenate(parts)
+    assert_disjoint_sets("pillar fit", groups[in_tr], "held out", groups[evaluate])
+    stop_split = GroupShuffleSplit(n_splits=1, test_size=0.1, random_state=seed)
+    fit_rel, stop_rel = next(stop_split.split(in_tr, groups=groups[in_tr]))
+    nn_train, stop = in_tr[fit_rel], in_tr[stop_rel]
+    key = (seed, tuple(in_tr), tuple(evaluate))
+    blocks = tab.setdefault("blocks", {})
+    if key not in blocks:
+        views = build_inner_fold_views(assets, bulk, in_tr, evaluate, seed=seed)
+        blocks[key], tab["backend"] = _tab_predictions(assets, views, in_tr, evaluate, config, seed)
+        del views
+    views = build_inner_fold_views(assets, bulk, nn_train, np.r_[stop, evaluate], seed=seed)
+    result = fit_predict_neural_fm_teacher(
+        views,
+        drug_fused,
+        b.y_matrix,
+        b.obs_mask,
+        nn_train,
+        stop,
+        parts,
+        cross_screen_data=(
+            _training_screens(assets, nn_train) if config.neural_mode != "t_fm" else None
+        ),
+        crispr_scores=assets.crispr_scores if config.neural_mode == "t_priv_full" else None,
+        crispr_mask=assets.crispr_mask if config.neural_mode == "t_priv_full" else None,
+        mode=config.neural_mode,
+        config=config.neural_config,
+        device=config.device,
+        seed=seed,
+    )
+    return {
+        **blocks[key],
+        f"T_Neural_{config.neural_mode}": np.concatenate(result["eval_mu"]),
+    }, result
+
+
 def _run_inner_folds(
     assets: Stage3Assets,
     fold: FoldSplit,
@@ -283,80 +349,93 @@ def _run_inner_folds(
     config: OOFRunConfig,
     tab: dict[str, Any],
 ) -> tuple[Arrays, Arrays, list[int]]:
-    """Accumulate predictions on the global cell axis, then slice in split order."""
-    b = assets.bundle
-    train = fold.train_idx
-    groups = np.asarray(assets.canonical_source_groups)
-    splitter = GroupKFold(n_splits=config.n_inner_folds)
+    """Cross-fit pillars, then the stacker. All positions below use outer train order."""
+    b, train = assets.bundle, fold.train_idx
+    n = config.n_inner_folds
+    groups = np.asarray(assets.canonical_source_groups)[train]
+    splits = list(GroupKFold(n_splits=n).split(train, groups=groups))
+    seed = config.seed_base + 1000 * fold.seed + 10 * fold.fold_id
     coverage = np.zeros(len(train), dtype=np.int32)
-    reuse_tab = "predictions" in tab
+    inner_id = np.full(len(train), -1, dtype=np.int32)
     buffers: Arrays = {}
-    best_epochs = []
+    epochs = []
     lookups = []
-    for i, (fit, held) in enumerate(splitter.split(train, groups=groups[train])):
-        in_tr, oof = train[fit], train[held]
-        seed = config.seed_base + 1000 * fold.seed + 10 * fold.fold_id + i
-        parts = [oof, fold.val_idx, fold.test_idx]
-        evaluate = np.concatenate(parts)
-        # OOF targets cannot choose their own checkpoint. Reserve 10% of the
-        # remaining groups for early stopping, separate from all prediction rows.
-        stop_split = GroupShuffleSplit(n_splits=1, test_size=0.1, random_state=seed)
-        fit_rel, stop_rel = next(stop_split.split(in_tr, groups=groups[in_tr]))
-        nn_train, stop = in_tr[fit_rel], in_tr[stop_rel]
-        outputs: Arrays = {}
-        if not reuse_tab:
-            views = build_inner_fold_views(assets, bulk, in_tr, evaluate, seed=seed)
-            outputs, tab["backend"] = _tab_predictions(assets, views, in_tr, evaluate, config, seed)
-            del views
-        views = build_inner_fold_views(assets, bulk, nn_train, np.r_[stop, evaluate], seed=seed)
-        result = fit_predict_neural_fm_teacher(
-            views,
-            drug_fused,
-            b.y_matrix,
-            b.obs_mask,
-            nn_train,
-            stop,
-            parts,
-            cross_screen_data=(
-                _training_screens(assets, nn_train) if config.neural_mode != "t_fm" else None
-            ),
-            crispr_scores=assets.crispr_scores if config.neural_mode == "t_priv_full" else None,
-            crispr_mask=assets.crispr_mask if config.neural_mode == "t_priv_full" else None,
-            mode=config.neural_mode,
-            config=config.neural_config,
-            device=config.device,
-            seed=seed,
+    anchor = None
+    for i, (fit, held) in enumerate(splits):
+        parts = [train[held], fold.val_idx, fold.test_idx]
+        outputs, result = _fit_partition(
+            assets, drug_fused, bulk, train[fit], parts, seed + i, config, tab
         )
-        del views
-        best_epochs.append(result["best_epoch"])
+        epochs.append(result["best_epoch"])
         drug, cells = result["drug_lookup"], result["eval_latent"]
-        if i:
+        if config.strict_nested_stacking:
+            if anchor is None:
+                anchor = _fixed_drug_anchor(drug_fused, drug.shape[1])
+            drug, cells = align_latent_procrustes(anchor, drug, cells)
+        elif i:
             drug, cells = align_latent_procrustes(lookups[0], drug, cells)
         lookups.append(drug)
         outputs["cell_latent"] = np.concatenate(cells)
         outputs["neural_var"] = np.square(np.concatenate(result["eval_std"]))
-        outputs["neural"] = np.concatenate(result["eval_mu"])
+        evaluate = np.concatenate(parts)
         for key, values in outputs.items():
             if key not in buffers:
                 buffers[key] = np.zeros((len(b.cell_ids), values.shape[1]), dtype=np.float64)
             buffers[key][evaluate] += values
         np.add.at(coverage, held, 1)
+        inner_id[held] = i
 
     external = np.r_[fold.val_idx, fold.test_idx]
     for key, values in buffers.items():
-        values[external] /= config.n_inner_folds
+        values[external] /= n
         buffers[key] = values.astype(np.float32)
     extra = {
         "oof_coverage": coverage,
-        "drug_lookup_table": np.mean(lookups, axis=0, dtype=np.float64).astype(np.float32),
+        "drug_lookup_table": (
+            anchor
+            if anchor is not None
+            else np.mean(lookups, axis=0, dtype=np.float64).astype(np.float32)
+        ),
         "cell_latent": buffers.pop("cell_latent"),
         "neural_var": buffers.pop("neural_var"),
     }
-    neural = buffers.pop("neural")
-    if not reuse_tab:
-        tab["predictions"] = buffers
-    pillars = {**tab["predictions"], f"T_Neural_{config.neural_mode}": neural}
-    return pillars, extra, best_epochs
+    if not config.strict_nested_stacking:
+        return buffers, extra, epochs
+
+    # To stack for held fold k, an ordinary OOF prediction on j would still have
+    # seen k. Fit once per unordered pair {i,j}, excluding BOTH groups throughout
+    # preprocessing, neural early stopping, auxiliary supervision and prediction.
+    # Its forecasts for j train stacker i and its forecasts for i train stacker j.
+    shape = (n, len(buffers), len(train), len(b.drug_ids))
+    meta = np.full(shape, np.nan, dtype=np.float32)
+    for p, (i, j) in enumerate(combinations(range(n), 2)):
+        a, c = splits[i][1], splits[j][1]
+        remaining = train[(inner_id != i) & (inner_id != j)]
+        outputs, _ = _fit_partition(
+            assets, drug_fused, bulk, remaining, [train[a], train[c]], seed + n + p, config, tab
+        )
+        values = np.stack([outputs[name] for name in buffers])
+        meta[i][:, c] = values[:, len(a) :]
+        meta[j][:, a] = values[:, : len(a)]
+
+    weights, refs = [], []
+    for i, (fit, _) in enumerate(splits):
+        rows = train[fit]
+        mu, sd = _drug_stats(b.y_matrix, b.obs_mask, rows)
+        refs.append((mu, sd))
+        fit_values = meta[i][:, fit]
+        if not np.isfinite(fit_values).all():
+            raise ValueError("Incomplete nested pillar predictions")
+        weights.append(
+            fit_simplex_stacking_weights(list(fit_values), b.y_matrix[rows], b.obs_mask[rows], sd)
+        )
+    extra.update(
+        inner_fold_id=inner_id,
+        nested_pillar_weights=np.stack(weights),
+        nested_drug_ref_mean=np.stack([x[0] for x in refs]),
+        nested_drug_ref_std=np.stack([x[1] for x in refs]),
+    )
+    return buffers, extra, epochs
 
 
 def _biological_targets(assets: Stage3Assets, fold: FoldSplit) -> Arrays:
@@ -393,7 +472,12 @@ def _biological_targets(assets: Stage3Assets, fold: FoldSplit) -> Arrays:
 
 
 def _assemble_payload(
-    assets: Stage3Assets, fold: FoldSplit, pillars: Arrays, extra: Arrays
+    assets: Stage3Assets,
+    fold: FoldSplit,
+    pillars: Arrays,
+    extra: Arrays,
+    *,
+    save_pillar_oof: bool = True,
 ) -> Arrays:
     b = assets.bundle
     train = fold.train_idx
@@ -404,8 +488,18 @@ def _assemble_payload(
     )
     mu = np.average(preds, axis=0, weights=weights)
     spread = np.average((preds - mu) ** 2, axis=0, weights=weights)
+    # Full-train weights are only for external inference for a strict teacher.
+    strict = "nested_pillar_weights" in extra
+    if strict:
+        for k, w in enumerate(extra["nested_pillar_weights"]):
+            idx = train[extra["inner_fold_id"] == k]
+            forecasts = preds[:, idx]
+            mu[idx] = np.average(forecasts, axis=0, weights=w)
+            spread[idx] = np.average((forecasts - mu[idx]) ** 2, axis=0, weights=w)
     std = np.sqrt(spread + extra["neural_var"])
     payload = {
+        "strict_nested_stacking": np.asarray(strict),
+        "cache_schema": np.asarray("stage4_nested_v1" if strict else "legacy_stack"),
         "pillar_names": np.asarray(list(pillars)),
         "pillar_weights": weights,
         "drug_ids": np.asarray(b.drug_ids),
@@ -415,8 +509,18 @@ def _assemble_payload(
         "oof_coverage": extra["oof_coverage"],
         **_biological_targets(assets, fold),
     }
+    if strict:
+        for name in (
+            "inner_fold_id",
+            "nested_pillar_weights",
+            "nested_drug_ref_mean",
+            "nested_drug_ref_std",
+        ):
+            payload[name] = extra[name]
     for part, idx in _parts(fold).items():
         prefix = "oof" if part == "train" else part
+        if save_pillar_oof:
+            payload[f"{prefix}_pred_pillars"] = preds[:, idx].astype(np.float32)
         payload[f"{part}_idx"] = idx
         payload[f"{part}_cell_ids"] = np.asarray(b.cell_ids)[idx]
         payload[f"{prefix}_pred_super"] = mu[idx].astype(np.float32)
@@ -431,6 +535,7 @@ def _evaluate(
     pred: np.ndarray,
     std: np.ndarray,
     refs: dict[str, float],
+    ref_std: dict[str, float],
 ) -> dict[str, Any]:
     """Evaluate observed pairs. y_std_col also invokes regression_calibration_metrics."""
     b = assets.bundle
@@ -447,11 +552,16 @@ def _evaluate(
     metrics = evaluate_predictions(
         frame,
         drug_ref_mean=refs,
+        drug_ref_std=ref_std,
+        require_train_refs=True,
         y_std_col="y_std",
         min_cells_per_drug=10 if len(idx) >= 10 else 2,
         min_drugs_per_cell=10 if len(b.drug_ids) >= 10 else 2,
     )
     metrics.update(metrics.pop("calibration"))
+    # Keep the historical Stage 3 aliases mean-centred for its R3 tie breaker.
+    for key in ("centered_ndcg5", "centered_ndcg10", "personalized_hit5", "centered_cell_scc"):
+        metrics[key] = metrics["mean_" + key]
     return {
         key: None if isinstance(value, float) and not math.isfinite(value) else value
         for key, value in metrics.items()
@@ -465,6 +575,7 @@ def _evaluate_fold(
     b = assets.bundle
     train, val, test = fold.train_idx, fold.val_idx, fold.test_idx
     refs = dict(zip(b.drug_ids, payload["drug_ref_mean"].tolist(), strict=True))
+    ref_std = dict(zip(b.drug_ids, payload["drug_ref_std"].tolist(), strict=True))
     neural_std = np.sqrt(extra["neural_var"])
     metrics = {}
     for name, pred in pillars.items():
@@ -478,11 +589,11 @@ def _evaluate_fold(
             rmse = np.sqrt(np.square(error).sum(0) / mask.sum(0).clip(1))
             scale = np.where(mask.any(0), rmse, payload["drug_ref_std"])
             std = np.broadcast_to(np.maximum(scale, 1e-6), (len(test), len(scale)))
-        metrics[name] = _evaluate(assets, test, pred[test], std, refs)
+        metrics[name] = _evaluate(assets, test, pred[test], std, refs, ref_std)
 
     def evaluate_super(part: str, idx: np.ndarray) -> dict[str, Any]:
         return _evaluate(
-            assets, idx, payload[f"{part}_pred_super"], payload[f"{part}_std_super"], refs
+            assets, idx, payload[f"{part}_pred_super"], payload[f"{part}_std_super"], refs, ref_std
         )
 
     neural = next(pred for name, pred in pillars.items() if name.startswith("T_Neural_"))
@@ -490,7 +601,7 @@ def _evaluate_fold(
         "super_test_metrics": evaluate_super("test", test),
         "pillar_test_metrics": metrics,
         "super_val_metrics": evaluate_super("val", val),
-        "neural_val_metrics": _evaluate(assets, val, neural[val], neural_std[val], refs),
+        "neural_val_metrics": _evaluate(assets, val, neural[val], neural_std[val], refs, ref_std),
     }
 
 
@@ -507,6 +618,33 @@ def audit_oof_cache_payload(
     weights = payload["pillar_weights"]
     if weights.shape != (len(pillars),) or (weights < 0).any() or abs(weights.sum() - 1) > 1e-5:
         raise ValueError("Invalid simplex weights")
+    if payload["strict_nested_stacking"].item():
+        ids, nw = payload["inner_fold_id"], payload["nested_pillar_weights"]
+        if (
+            nw.ndim != 2
+            or len(nw) < 3
+            or nw.shape[1] != len(pillars)
+            or (nw < 0).any()
+            or not np.allclose(nw.sum(1), 1)
+            or ids.shape != fold.train_idx.shape
+            or set(ids) != set(range(len(nw)))
+        ):
+            raise ValueError("Invalid nested weights or missing fold IDs")
+        for k in range(len(nw)):
+            b = assets.bundle
+            rows = fold.train_idx[ids != k]
+            means, stds = _drug_stats(b.y_matrix, b.obs_mask, rows)
+            if not (
+                np.array_equal(payload["nested_drug_ref_mean"][k], means)
+                and np.array_equal(payload["nested_drug_ref_std"][k], stds)
+            ):
+                raise ValueError("Invalid nested drug reference")
+            if "oof_pred_pillars" in payload:
+                values = payload["oof_pred_pillars"][:, ids == k]
+                expected = np.average(values, axis=0, weights=nw[k])
+                compare = payload["oof_pred_super"][ids == k]
+                if not np.array_equal(expected.astype(np.float32), compare):
+                    raise ValueError("Stacked OOF does not match held-fold weights")
     coverage = payload["oof_coverage"]
     if coverage.shape != fold.train_idx.shape or not np.all(coverage == 1):
         raise ValueError("Expected exactly one OOF prediction per training cell")
@@ -583,7 +721,11 @@ def build_or_load_fold_oof_cache(
     pillars, extra, best_epochs = _run_inner_folds(
         assets, fold, drug_fused, gdsc2_bulk_fm, config, tab
     )
-    payload = _assemble_payload(assets, fold, pillars, extra)
+    if config.strict_nested_stacking != ("nested_pillar_weights" in extra):
+        raise ValueError("Requested OOF isolation does not match fitted weights")
+    payload = _assemble_payload(
+        assets, fold, pillars, extra, save_pillar_oof=config.save_pillar_oof
+    )
     audit = audit_oof_cache_payload(assets, fold, payload, pillars, extra)
     signature = json.dumps(contract.to_dict(), sort_keys=True)
     with atomic_output(npz_path) as stream:
@@ -601,6 +743,9 @@ def build_or_load_fold_oof_cache(
         "best_epochs": best_epochs,
         "run_contract_json": signature,
         "oof_npz_sha256": sha256_file(npz_path),
+        "strict_nested_stacking": config.strict_nested_stacking,
+        "n_pillar_fits": config.n_inner_folds
+        + (math.comb(config.n_inner_folds, 2) if config.strict_nested_stacking else 0),
         "pillar_weights": dict(zip(pillars, payload["pillar_weights"].tolist(), strict=True)),
         "elapsed_seconds": perf_counter() - start,
         **audit,
