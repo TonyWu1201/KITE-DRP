@@ -8,12 +8,11 @@ from dataclasses import dataclass, field
 from typing import Literal, TypedDict
 
 import numpy as np
-import pandas as pd
 import torch
 import torch.nn.functional as F
 from torch import Tensor, nn
 
-from kite_drp.v2.metrics import evaluate_predictions
+from kite_drp.v2.metrics import matrix_validation_scores
 from kite_drp.v2.phase0_probe import _drug_stats
 from kite_drp.v2.teachers import bf16_enabled, resolve_device
 
@@ -151,9 +150,7 @@ def _masked_mean(values: Tensor, mask: Tensor) -> Tensor:
     return values.masked_fill(~mask, 0.0).sum() / mask.sum().clamp_min(1)
 
 
-def balanced_huber_loss(
-    pred: Tensor, target: Tensor, mask: Tensor, drug_std: Tensor
-) -> Tensor:
+def balanced_huber_loss(pred: Tensor, target: Tensor, mask: Tensor, drug_std: Tensor) -> Tensor:
     residual = (pred - target).masked_fill(~mask, 0.0)
     zero = torch.zeros_like(residual)
     raw = F.huber_loss(residual, zero, reduction="none", delta=0.1)
@@ -201,9 +198,7 @@ def cross_screen_pair_loss(
     return F.huber_loss(pred, y_obs, reduction="sum", delta=0.1) / max(1, y_obs.numel())
 
 
-def crispr_aux_loss(
-    crispr_pred: Tensor, crispr_target: Tensor, crispr_obs_mask: Tensor
-) -> Tensor:
+def crispr_aux_loss(crispr_pred: Tensor, crispr_target: Tensor, crispr_obs_mask: Tensor) -> Tensor:
     mask = crispr_obs_mask
     if mask.ndim == 1:
         mask = mask[:, None]
@@ -215,24 +210,19 @@ def crispr_aux_loss(
 def _validation_score(
     pred: np.ndarray, target: np.ndarray, mask: np.ndarray, drug_means: np.ndarray
 ) -> float:
-    rows, cols = np.nonzero(mask)
-    frame = pd.DataFrame(
-        {
-            "cell_line_uid": rows,
-            "compound_uid": cols,
-            "y_true": target[rows, cols],
-            "y_pred": pred[rows, cols],
-        }
-    )
-    metrics = evaluate_predictions(
-        frame,
-        drug_ref_mean={str(i): float(m) for i, m in enumerate(drug_means)},
+    # A unit scale reproduces the historical teacher mean-centred early stop.
+    metrics = matrix_validation_scores(
+        target,
+        pred,
+        mask,
+        drug_means,
+        np.ones_like(drug_means),
         min_cells_per_drug=10 if len(target) >= 10 else 2,
         min_drugs_per_cell=10 if target.shape[1] >= 10 else 2,
     )
     # Tiny or sparse validation folds can have no eligible groups for one metric.
     scc = metrics["per_drug_scc"]
-    ndcg = metrics["centered_ndcg5"]
+    ndcg = metrics["z_centered_ndcg5"]
     return (scc if math.isfinite(scc) else 0.0) + 0.35 * (ndcg if math.isfinite(ndcg) else 0.0)
 
 

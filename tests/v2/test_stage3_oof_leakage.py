@@ -19,6 +19,7 @@ from scripts.v2 import run_stage3_teachers as cli
 from threadpoolctl import threadpool_limits
 
 from kite_drp.v2.contracts import sha256_file, sha256_strings
+from kite_drp.v2.distill.assets import read_teacher
 from kite_drp.v2.student_inputs import V2DatasetBundle
 from kite_drp.v2.teachers import oof_cache as cache
 from kite_drp.v2.teachers import t_fm_priv
@@ -314,6 +315,12 @@ def test_strict_nested_zero_self_label_delta(
     b = assets.bundle
     _build(assets, tmp_path)
     groups = np.asarray(assets.canonical_source_groups)
+    file = _npz(tmp_path)
+    targets = read_teacher(file, sha256_file(file), assets, FOLD)
+    assert targets["profile_mean"].shape == (len(TRAIN), D)
+    assert not any(k.startswith(("test_", "val_")) for k in targets)
+    with pytest.raises(ValueError, match="Teacher mode"):
+        read_teacher(file, sha256_file(file), assets, FOLD, mode="t_fm")
     with np.load(_npz(tmp_path)) as base:
         ids = base["inner_fold_id"]
         assert base["strict_nested_stacking"].item() is True
@@ -353,6 +360,10 @@ def test_strict_nested_zero_self_label_delta(
     with pytest.raises(ValueError, match="contract mismatch"):
         _build(assets, tmp_path, config=legacy)
     _build(assets, tmp_path / "legacy", config=legacy)
+    file = _npz(tmp_path / "legacy")
+    with pytest.raises(ValueError, match="Strict nested teacher"):
+        read_teacher(file, sha256_file(file), assets, FOLD)
+    assert read_teacher(file, sha256_file(file), assets, FOLD, strict=False)
     with np.load(_npz(tmp_path / "legacy")) as old:
         assert not old["strict_nested_stacking"] and "oof_pred_pillars" not in old
     with pytest.raises(ValueError, match="at least three"):

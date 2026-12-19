@@ -136,11 +136,22 @@ def load_stage3_assets(
     require_hallmark: bool = False,
     require_crispr: bool = False,
     require_augment: bool = False,
+    frozen_mirrors: bool = False,
 ) -> Stage3Assets:
     """Require a holdout lock even for partial builds. Never load holdout labels."""
     root = Path(processed_dir)
 
     def asset(name: str, required: bool = False) -> Path | None:
+        if frozen_mirrors and (name in _MIRRORS or name == "external_holdout_lock.json"):
+            # A Drive folder can contain older Stage 2 tables. An explicit,
+            # versioned mirror takes precedence over every external copy.
+            if name in _MIRRORS:
+                mirror = _CONFIG / "stage3_meta" / _MIRRORS[name]
+            else:
+                mirror = _CONFIG / "stage2_meta" / name
+            if not mirror.is_file():
+                raise FileNotFoundError(mirror)
+            return mirror
         path = resolve_v2_asset_path(name, v2_data_dir, local_v2_dir or root / "v2")
         if required and path is None:
             raise FileNotFoundError(name)

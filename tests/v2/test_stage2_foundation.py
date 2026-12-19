@@ -212,16 +212,16 @@ def test_common_window_1_minus_auc_monotonicity_and_bounds() -> None:
 
 
 def test_real_external_holdout_lock_is_strictly_disjoint() -> None:
-    lock_p = Path("data/processed/v2/external_holdout_lock.json")
-    master_p = Path("data/processed/v2/gdsc2_master.parquet")
-    if not lock_p.is_file() or not master_p.is_file():
-        pytest.skip("WP2 outputs not yet built")
+    # Use the frozen, tracked Stage 2/3 mirrors even on a workstation
+    # containing older private, untracked development tables.
+    lock_p = Path("configs/v2/stage2_meta/external_holdout_lock.json")
+    master_p = Path("configs/v2/stage3_meta/gdsc2_canonical_groups.json")
     lock = json.loads(lock_p.read_text(encoding="utf-8"))
-    master = pd.read_parquet(master_p, columns=["cell_line_uid", "canonical_source_group"])
-    assert master["cell_line_uid"].nunique() == 715
+    groups = json.loads(master_p.read_text(encoding="utf-8"))
+    assert len(groups) == 715
     assert_holdout_untouched(
-        master["cell_line_uid"].unique(),
-        master["canonical_source_group"].unique(),
+        groups.keys(),
+        set(groups.values()),
         lock,
     )
     assert lock["n_holdout_cells_union"] >= 200

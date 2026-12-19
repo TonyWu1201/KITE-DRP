@@ -28,13 +28,18 @@ from kite_drp.v2.teachers.oof_cache import _check_split
 ROOT = Path(__file__).resolve().parents[4]
 META = ROOT / "configs/v2/stage2_meta"
 STAGE3 = ROOT / "experiments/v2/stage3"
-INPUT_FILES = (
-    "teacher_inputs.npz",
-    "teacher_pairs.parquet",
-    "drug_features.npz",
-    "student_inputs/mut_burden.parquet",
-    "student_inputs/panel_mutations_A.npz",
-)
+# LFS object IDs from the frozen Stage 3 commit 3a56b1c.
+INPUT_FILES = {
+    "teacher_inputs.npz": "8fbc39dbe9512b303202f820ce9bcadc3a0da84fce7939d52233383ca5adf04a",
+    "teacher_pairs.parquet": "d1aad85115bcd7c3768bcf1c981e31560e88903e20742ccad3276f425860c07f",
+    "drug_features.npz": "f64c48768f50b6005ac4188059d892eb4104457f652c35697562dc19792d6552",
+    "student_inputs/mut_burden.parquet": (
+        "85e07e56c35317dd07a4bbb432cdbec33e0cfac79b221ecb72602cc5e7e1283e"
+    ),
+    "student_inputs/panel_mutations_A.npz": (
+        "90d1c8fe879fa4a00c1e7edee0b60196636dc87bd1ec1d9538611e40b0630b68"
+    ),
+}
 AUX_FILES = ("reference_gene_panels.json", "hallmark_pathways.npz", "crispr_chronos.npz")
 FM_FILES = {
     "drug_fm_embeddings.npz": "drug_fm_summary.json",
@@ -147,6 +152,8 @@ def load_experiment(
     data: Path, aux: Path, splits: Path = META, *, fm_only: bool = False
 ) -> Experiment:
     """Use the public tracked group/augmentation mirrors, never implicit local fallback data."""
+    if aux.resolve().is_relative_to((ROOT / "data/processed/v2").resolve()):
+        raise ValueError("Supply an isolated Stage 2 auxiliary directory, not local untracked data")
     manifest = read_json(META / "v2_data_manifest.json")["artifacts"]
     wanted = {item["relpath"]: item["sha256"] for item in manifest}
     required = ("hallmark_pathways.npz",) if fm_only else AUX_FILES
@@ -155,7 +162,7 @@ def load_experiment(
         path = data / f
         if path.stat().st_size < 1024:
             raise ValueError(f"Unmaterialized input (Git LFS): {path}")
-        signatures[f] = sha256_file(path)
+        signatures[f] = _check_file(path, INPUT_FILES[f])
     assets = load_stage3_assets(
         data,
         aux,
@@ -163,14 +170,19 @@ def load_experiment(
         require_hallmark=True,
         require_crispr=not fm_only,
         require_augment=not fm_only,
+        frozen_mirrors=True,
     )
     b = assets.bundle
     if (len(b.cell_ids), len(b.drug_ids), int(b.obs_mask.sum())) != (715, 286, 176217):
         raise ValueError("Stage 2 development cohort mismatch")
+    lock = read_json(META / "external_holdout_lock.json")
     if (
         len(assets.holdout_lock["holdout_cell_ids"]) != 229
-        or assets.holdout_lock["holdout_source_groups_hash"]
-        != read_json(META / "external_holdout_lock.json")["holdout_source_groups_hash"]
+        or any(
+            set(assets.holdout_lock[key]) != set(lock[key])
+            for key in ("holdout_cell_ids", "holdout_source_groups")
+        )
+        or assets.holdout_lock["holdout_source_groups_hash"] != lock["holdout_source_groups_hash"]
     ):
         raise ValueError("External lock mismatch")
     signatures["holdout"] = digest(assets.holdout_lock)
@@ -225,7 +237,13 @@ def score_matrix(
 
 
 def read_teacher(
-    path: Path, sha: str, assets: Stage3Assets, fold: FoldSplit, *, strict: bool = True
+    path: Path,
+    sha: str,
+    assets: Stage3Assets,
+    fold: FoldSplit,
+    *,
+    strict: bool = True,
+    mode: str = "t_priv_full",
 ) -> dict[str, np.ndarray]:
     """Verify the original order and identity. Only training targets cross this interface."""
     _check_file(path, sha)
@@ -260,8 +278,12 @@ def read_teacher(
                 or sha256_strings(cell_ids) != contract[part + "_cells_hash"]
             ):
                 raise ValueError(f"Teacher row order mismatch for {part}")
-        if not np.array_equal(z["drug_ids"], b.drug_ids):
+        if not np.array_equal(z["drug_ids"], b.drug_ids) or contract[
+            "drug_ids_hash"
+        ] != sha256_strings(b.drug_ids):
             raise ValueError("Teacher drug order mismatch")
+        if f"T_Neural_{mode}" not in z["pillar_names"].tolist():
+            raise ValueError("Teacher mode mismatch")
         keys = [
             "oof_pred_super",
             "oof_std_super",
@@ -284,14 +306,20 @@ def read_teacher(
             if (
                 ids.shape != idx.shape
                 or set(ids) != set(range(len(w)))
-                or len(w) < 3
+                or w.shape != (5, 4)
+                or "oof_pred_pillars" not in z
+                or z["oof_pred_pillars"].shape != (4, len(idx), len(b.drug_ids))
                 or not np.isfinite(w).all()
                 or (w < 0).any()
                 or not np.allclose(w.sum(1), 1)
             ):
                 raise ValueError("Invalid nested partition or weights")
+            groups = np.asarray(assets.canonical_source_groups)[idx]
+            pillars = z["oof_pred_pillars"]
             for k in range(len(w)):
-                groups = np.asarray(assets.canonical_source_groups)[idx]
+                expected = np.average(pillars[:, ids == k], axis=0, weights=w[k])
+                if not np.allclose(out["oof_pred_super"][ids == k], expected, atol=1e-6, rtol=1e-6):
+                    raise ValueError("Stacked training targets differ from the nested weights")
                 if set(groups[ids == k]) & set(groups[ids != k]):
                     raise ValueError("Overlapping inner source groups")
                 mu, sd = _drug_stats(b.y_matrix, b.obs_mask, idx[ids != k])
@@ -308,6 +336,15 @@ def read_teacher(
     for k, arr in out.items():
         if not np.isfinite(arr).all() or (k.startswith("oof_") and len(arr) != len(idx)):
             raise ValueError(f"Invalid teacher target {k}")
+    latent = out["oof_cell_latent"]
+    if (
+        latent.ndim != 2
+        or out["drug_lookup_table"].shape != (len(b.drug_ids), latent.shape[1])
+        or out["oof_std_super"].shape != b.y_matrix[idx].shape
+        or out["crispr_train"].shape != out["crispr_mask_train"].shape
+        or any(len(out[name]) != len(idx) for name in ("hallmark_train", "crispr_train"))
+    ):
+        raise ValueError("Teacher target shape mismatch")
     if (out["oof_std_super"] <= 0).any() or out["oof_pred_super"].shape != b.y_matrix[idx].shape:
         raise ValueError("Invalid teacher response or uncertainty")
     return out
